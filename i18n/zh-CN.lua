@@ -189,7 +189,7 @@ return {
     ['Create a chart first'] = '请先创建一张谱面',
     ['Not music'] = '没有曲目',
     ['You can drag the chart or folder containing the chart or song to the window for import.'] = '你可以拖动chart或包含chart的文件夹或歌曲到窗口导入。',
-
+    ['plase import music flie'] = '请导入歌曲',
     -- Sidebar Navigation - Navigation between panels
     ['settings'] = '设置',
     ['chart info'] = '谱面信息',

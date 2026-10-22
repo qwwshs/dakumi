@@ -189,7 +189,7 @@ return {
     ['Create a chart first'] = 'Create a chart first',  
     ['Not music'] = 'Not music',  
     ['You can drag the chart or folder containing the chart or song to the window for import.'] = 'You can drag the chart or folder containing the chart or song to the window for import.',  
-      
+    ['plase import music flie'] = 'plase import music flie',
     -- Sidebar Navigation - Navigation between panels  
     ['settings'] = 'settings',  
     ['chart info'] = 'chart info',  
