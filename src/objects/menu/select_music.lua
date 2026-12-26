@@ -1,62 +1,125 @@
-local select_music = object:new('select_music')
-local layout    = require 'config.layouts.menu' --菜单布局
-local colors    = require 'config.colors.menu' --菜单颜色
-function select_music:draw()
-    love.graphics.setFont(FONT.plus)
+local ui = require 'src.objects.workspace'
+local Audio = require 'src.services.audioService'
+local list = object:new('select_music')
+local layout = require 'config.layouts.menu'
+local box = layout.musicSelect
+local c = ui.colors
+local view = require 'src.objects.menu.view'
+list.query, list.matches, list.first = '', {}, 1
 
-    --歌曲信息
-
-    --背景板
-    love.graphics.setColor(colors.dgray)
-    love.graphics.rectangle("fill", layout.musicSelect.x, layout.musicSelect.y, layout.musicSelect.w,
-        layout.musicSelect.h)
-
-    --装饰线
-    love.graphics.setColor(colors.white_half)
-    love.graphics.rectangle("fill", layout.musicSelect.x, layout.musicSelect.y, 1, layout.musicSelect.h)
-    love.graphics.setColor(colors.white)
-    love.graphics.rectangle("fill", layout.musicSelect.x - 5, layout.musicSelect.y, 3, layout.musicSelect.h)
-
-
-    local middle = WINDOW.h/2
-    local fontHeight = love.graphics.getFont():getHeight()
-
-    love.graphics.setColor(colors.white_fade)
-    love.graphics.rectangle("fill", layout.musicSelect.x, middle - layout.musicSelect.musicH / 2, layout.musicSelect.w,
-        layout.musicSelect.musicH)
-
-
-    for i, v in ipairs(menu.chartTab) do
-        --分割线
-        love.graphics.setColor(colors.white_dim)
-        love.graphics.rectangle("line", layout.musicSelect.x, (i - menu.selectMusicPos) * layout.musicSelect.musicH - layout.musicSelect.musicH / 2 + middle, layout.musicSelect.w,
-        layout.musicSelect.musicH)
-        if i == menu.selectMusicPos then
-            love.graphics.setColor(colors.white)
-        else
-            love.graphics.setColor(colors.white_half)
+function list:reveal()
+    for i, index in ipairs(self.matches) do
+        if index == menu.selectMusicPos then
+            self.first = math.max(1, math.min(self.first, i), i-box.rows+1)
+            return
         end
+    end
+    self.first = 1
+end
 
+function list:filter(query)
+    self.query, self.matches, self.first = query, {}, 1
+    for i, name in ipairs(menu.chartTab) do
+        if name:lower():find(query:lower(),1,true) then table.insert(self.matches,i) end
+    end
+    self:reveal()
+end
 
-        love.graphics.printf(v, layout.musicSelect.x,
-            (i - menu.selectMusicPos) * layout.musicSelect.musicH + middle - fontHeight / 2, layout.musicSelect.w,
-            "center")
+function list:search()
+    self.focused = true
+    love.keyboard.setTextInput(true)
+end
+
+function list:textinput(text)
+    if self.focused then self:filter(sanitizeUtf8(self.query .. text,128)) end
+end
+
+function list:searchKey(key)
+    if not self.focused then return false end
+    if key == 'return' or key == 'kpenter' then
+        self:select(self.matches[1])
+        self.focused = false
+    elseif key == 'escape' then
+        self:filter('')
+        self.focused = false
+    elseif key == 'backspace' then
+        local at = utf8.offset(self.query,-1)
+        if at then self:filter(self.query:sub(1,at-1)) end
+    elseif key == 'v' and iskeyboard.ctrl then
+        self:textinput(love.system.getClipboardText() or '')
+    end
+    return true
+end
+
+function list:select(index)
+    if not index or index == menu.selectMusicPos then return end
+    menu.selectMusicPos, menu.selectChartPos = index, 1
+    menu:select_music()
+    self:reveal()
+end
+
+function list:move(delta)
+    local target = 1
+    for i, idx in ipairs(self.matches) do
+        if idx == menu.selectMusicPos then target = i + delta break end
+    end
+    self:select(self.matches[math.min(#self.matches,math.max(1,target))])
+end
+
+function list:wheelmoved(_,y)
+    if ui.inside(0,layout.header,layout.rail,layout.status-layout.header) then self:move(y < 0 and 1 or -1) end
+end
+
+function list:keypressed(key)
+    if key == 'up' then self:move(-1) elseif key == 'down' then self:move(1) end
+end
+
+function list:draw()
+    ui.box(c.panel,0,layout.header,layout.rail,layout.status-layout.header)
+    ui.box(c.edge,layout.rail-1,layout.header,1,layout.status-layout.header)
+    ui.text(i18n:get('songs'),26,111,c.text,FONT.title)
+    ui.text(#self.matches,106,112,c.dim,FONT.body)
+    ui.button(337,93,38,36,'refresh',nil,function() menu:flushed() end,'ghost',i18n:get('flushed') .. '   F5')
+    local active = self.focused
+    local hot = ui.target(24,144,352,40,function() self:search() end)
+    ui.box(c.field,24,144,352,40,6)
+    ui.outline(active and c.accent or hot and c.dim or c.edge,24,144,352,40,6)
+    ui.icon('search',45,164,active and c.accent or c.dim,17)
+    if not active and self.query == '' then
+        ui.text(i18n:get('search'),64,164,c.dim)
+        ui.text('Ctrl F',308,164,c.dim,FONT.normal,54,'right')
+    else
+        local query = self.query
+        if active and elapsed_time%1 < 0.5 then query = query .. '|' end
+        ui.text(query,64,164,c.text,FONT.body,262)
+        ui.button(339,148,32,32,'close',nil,function() self:filter('') end,'ghost')
+    end
+    if #self.matches == 0 then ui.text(i18n:get('no results'),24,244,c.dim) end
+    for i = self.first, math.min(self.first+box.rows-1,#self.matches) do
+        local index = self.matches[i]
+        local name = menu.chartTab[index]
+        local x,y = box.x, box.y+(i-self.first)*box.row
+        local selected = menu.selectMusicPos == index
+        local hovered = ui.target(x,y,box.w,box.row-3,function(presses)
+            self:select(index)
+            if presses == 2 then view.open() end
+        end, name)
+        if selected or hovered then
+            ui.box(selected and c.selected or c.control,x,y,box.w,box.row-3,6)
+        end
+        if selected then
+            ui.box(c.accent,x,y+12,3,26,1)
+            ui.icon(Audio:isPlaying() and 'equalizer' or 'music',x+27,y+25,c.accent,17)
+        else
+            ui.text(string.format('%02d', index),x+6,y+25,c.dim,FONT.normal,42,'center')
+        end
+        ui.text(name,x+55,y+25,selected and c.accent or c.text,FONT.body,box.w-96)
+        if selected then ui.icon('right',x+box.w-20,y+25,c.accent,16) end
+    end
+    if #self.matches > box.rows then
+        local k = box.row*box.rows/#self.matches
+        ui.box(c.hover,391,box.y+(self.first-1)*k,3,box.rows*k,2)
     end
 end
 
-function select_music:wheelmoved(x, y)
-        if math.intersect(mouse.x,mouse.x,layout.musicSelect.x,layout.musicSelect.x + layout.musicSelect.w) then
-        if y < 0 then
-            menu.selectMusicPos = menu.selectMusicPos + 1
-        else
-            menu.selectMusicPos = menu.selectMusicPos - 1
-        end
-
-        menu.selectMusicPos = math.max(1, math.min(#menu.chartTab, menu.selectMusicPos))
-
-        menu.selectChartPos = 1 --归位
-        menu:select_music()
-    end
-end
-
-return select_music
+return list

@@ -1,29 +1,39 @@
 --nil界面
 local Gnil = group:new('nil')
 Gnil.type = "nil"
+local draw = require 'src.objects.workspace'
+local pages = {'chart info','preference','track','settings','event groups','custom transitions'}
+local pageTitles = {['event groups']='event_group.title',['custom transitions']='custom_trans.title'}
+local hints = {'placeNote','placeWipe','placeHold','placeEvent','directEventEditing','play','demo','save','undo','redoing'}
+
+local function heading(name)
+    Nui:layoutRow('dynamic', 36, 1)
+    if FONT then Nui:styleSetFont(FONT.body) end
+    Nui:label(i18n:get(name), 'left', draw.hex(draw.colors.accent))
+    if FONT then Nui:styleSetFont(FONT.normal) end
+end
+
 function Gnil:Nui()
-    if Nui:button(i18n:get("chart info")) then
-        messageBox:add("chart info")
-        sidebar:to("chart info")
+    heading('project')
+    Nui:layoutRow('dynamic', sidebar.layout.uiH, 2)
+    for _, name in ipairs(pages) do
+        if Nui:button(i18n:get(pageTitles[name] or name)) then sidebar:to(name) end
     end
-    if Nui:button(i18n:get("preference")) then
-        messageBox:add("preference")
-        sidebar:to("preference")
-    end
-    if Nui:button(i18n:get("track")) then
-        messageBox:add("track")
-        sidebar:to("track")
-    end
-    if Nui:button(i18n:get("settings")) then
-        messageBox:add("settings")
-        sidebar:to("settings")
-    end
-    if Nui:button(i18n:get('event_group.title')) then
-        sidebar:to('event groups')
-    end
-    if Nui:button(i18n:get('custom_trans.title')) then sidebar:to('custom transitions') end
-    -- 操作历史、均衡器、Takana 等入口由插件在此处按层号绘制。
+
+    heading('tools')
+    Nui:layoutRow('dynamic', sidebar.layout.uiH, 2)
+    -- 让扩展自行提供入口，按插件层号排列。
     self('Nui')
+
+    heading('shortcuts')
+    Nui:layoutRow('dynamic', 26, {0.62,0.38})
+    for _, name in ipairs(hints) do
+        local binding = draw.key(name)
+        if binding ~= '' then
+            Nui:label(i18n:get('keybind.action.'..name))
+            Nui:label(binding, 'right', draw.hex(draw.colors.muted))
+        end
+    end
 end
 
 -- 独立小窗口固定在侧边栏右下角，不受上方列表滚动位置影响。

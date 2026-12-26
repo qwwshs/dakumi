@@ -1,37 +1,8 @@
---菜单布局
 return {
-    chartTool = {
-        x = 0,
-        y = 850,
-        w = 750,
-        h = 50,
-        cols = 7
-    },
-    fileTool = {
-        x = 850,
-        y = 0,
-        w = 750,
-        h = 50,
-        cols = 7
-    },
-    musicSelect = {
-        x = 1150,
-        y = 0,
-        w = 450,
-        h = 900,
-        musicH = 100,
-    },
-    chartSelect = {
-        x = 900,
-        y = 550,
-        w = 250,
-        h = 25,
-        chartH = 25,
-    },
-    bg = {
-        x = 400,
-        y = 450,
-        size = 300,
-        pointSize = 5
-    }
+    header = 72, status = 858, rail = 400,
+    musicSelect = {x=16, y=202, w=368, row=53, rows=12},
+    chartSelect = {x=450, y=484, w=1100, row=56, rows=5},
+    cover = {x=450, y=118, w=416, h=234},
+    picker = {x=360, y=110, w=880, h=680},
+    spectrum = {x=984, y=263, w=566, h=44}
 }

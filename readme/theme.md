@@ -7,6 +7,10 @@
 ```yaml
 colors: # 界面配色
   dark: # 夜间模式
+    workspace: # 曲库和编辑工作区
+      base: "#101218" # 背景
+      panel: "#191C24" # 面板
+      accent: "#65E4CF" # 选中项、进度和主要按钮
     nuklear: # 文字、按钮等普通界面
       text: "#FFFFFF" # 文字颜色
       button: "#202830" # 按钮颜色
@@ -88,7 +92,9 @@ note_slices: # 音符图片的九宫格拉伸
 | `colors.dark`、`colors.light` | 分别填写夜间和日间的颜色。 |
 | `nuklear` | 普通界面的文字、窗口、按钮、输入框等。例子里的 `text` 是文字，`button` 是按钮。 |
 | `play` | 播放画面和编辑画面的线条、选中标记等。还可填写 `white`（白色线条）、`red`（假音符标记）、`eventInDemo.w`（W 事件颜色）等。 |
-| `demo`、`menu`、`edit_tool` | 分别是演示画面的分数和连击、选歌界面、上方编辑工具栏。例如 `demo.combo` 是连击数字，`menu.dgray` 是菜单底色，`edit_tool.slider` 是滑块底色。 |
+| `workspace` | 曲库与编辑工作区的共用颜色。`bar` 是顶栏，`text` 是正文，`muted` 是辅助文字，`selected` 是选中项背景。 |
+| `demo`、`menu`、`edit_tool` | `demo.combo` 控制连击数字，`edit_tool.slider` 控制竖直进度条底色。旧配置中的 `menu.dgray`、`white`、`white_half` 和 `lred` 仍可用，优先读取 `workspace` 的对应值。 |
+| `play.note`、`play.wipe`、`play.hold` | 修改工作区内置音符的颜色。自定义图片、九宫格和全屏预览仍使用原有的皮肤绘制方式。 |
 | `tabs` | 标签页。`tab` 是未选中的标签，`activeTab` 是当前标签，`info_background` 是信息框底色。`close`、`laneOn`、`laneOff`、`plus` 需要按“平常、鼠标移上、按下”的顺序填写三种颜色。 |
 | `editor.canvas`、`editor.demo_background` | 分别是 edit 区和 demo 区的背景。`colors` 下的 `background` 是整个窗口的底色。 |
 | `ui_images` | 工具栏图标。`default` 改所有图标，也能用 `save` 只改保存图标。还可用 `play`（播放）、`pause`（暂停）、`up`/`down`（上下箭头）、`close`（关闭）、`add`/`sub`（加减）、`isbreak`（断开）、`github` 分别设置。 |

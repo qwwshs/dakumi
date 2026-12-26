@@ -13,13 +13,15 @@ function slider:draw()
     if demo.open then
         return
     end
+    local center = self.x+self.w/2
+    local bottom = self.y+self.h
     love.graphics.setColor(editTool.colors.slider)
     love.graphics.rectangle('fill', self.x, self.y, self.w, self.h)
-
     love.graphics.setColor(editTool.colors.sliderLine)
-    love.graphics.rectangle('line', self.x, self.y, self.w, self.h) -- 框
+    love.graphics.rectangle('fill', center-2, self.y, 4, self.h)
     love.graphics.setColor(editTool.colors.progress)
-    love.graphics.rectangle('fill', self.x+10/2, self.now_y, self.w-10, slider.h-self.now_y+self.y) --现在所在位置点
+    love.graphics.rectangle('fill', center-2, self.now_y, 4, bottom-self.now_y)
+    love.graphics.circle('fill', center, math.max(self.y+7,math.min(self.now_y,bottom-7)), self.down and 7 or 5)
 end
 
 function slider:update(dt)

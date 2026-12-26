@@ -35,49 +35,9 @@ function track:wheelmovedInEditTool(x, y)
     end
 end
 
-function track:Nui() --渲染
-    track.usemouse_track = false
-    track.usemouse_fence = false
-    if Nui:groupBegin(self.text, 'border') then
-        Nui:layoutRow('dynamic', self.layout.groupRowH, 2)
-        Nui:label(i18n:get(self.text))
-        if ui:imageButton(isImage.up) then
-            self:to('track', self.track + 1)
-        end
-        local active,changed = ui:edit('field', self.useToTrack)
-        if active == 'active' then
-            mouse.cursor = 'sizens'
-            if iskeyboard['ctrl'] then
-                self.usemouse_track = true
-            end
-        end
-        if ui:imageButton(isImage.down) then
-            self:to('track', math.max(self.track - 1, 1))
-        end
-
-        Nui:groupEnd()
-    end
-    if Nui:groupBegin(self.text2, 'border') then
-        Nui:layoutRow('dynamic', self.layout.groupRowH, 2)
-        Nui:label(i18n:get(self.text2))
-        if ui:imageButton(isImage.up) then
-            track.fence = track.fence + 1
-            self.useToFence.value = tostring(track.fence)
-        end
-        local active,changed = ui:edit('field', self.useToFence)
-        if active == 'active' then
-            mouse.cursor = 'sizens'
-            if iskeyboard['ctrl'] then
-                self.usemouse_fence = true
-            end
-        end
-        if ui:imageButton(isImage.down) then
-            track.fence = math.max(track.fence - 1, 0)
-            self.useToFence.value = tostring(track.fence)
-        end
-
-        Nui:groupEnd()
-    end
+function track:Nui(field)
+    self.usemouse_track = field(3, self, 'track', self.useToTrack, 1, 1)
+    self.usemouse_fence = field(4, self, 'fence', self.useToFence, 1, 0)
 end
 
 function track:update(dt)

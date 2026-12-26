@@ -66,59 +66,17 @@ function editTool:load()
     if not content then self:saveData() end
 end
 
+local toolbar = require 'src.objects.editTool.toolbar'
+
 function editTool:update(dt)
-    self('update',dt)
-    
-    if demo.open then return end
-    if Nui:windowBegin('editTool', self.layout.x, self.layout.y, self.layout.w, self.layout.h,'border') then
-        Nui:stylePush({ ['window'] = { ['group padding'] = { x = 4, y = 10 } } })
-        Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-        for _,obj in ipairs(editTool.objects) do
-            if obj.type == 'button' then
-                goto button
-            elseif obj.type == 'switch' then
-                goto switch
-            elseif obj.type == 'custom' then
-                goto custom
-            else
-                goto ed
-            end
-
-            ::button::
-            do
-                local pressed
-                if obj.img and obj.text == '' then
-                    pressed = ui:imageButton(obj.img)
-                else
-                    pressed = Nui:button(i18n:get(obj.text), obj.img)
-                end
-                if pressed then obj:click() end
-            end
-            goto ed
-
-            ::switch::
-            Nui:checkbox(i18n:get(obj.text), obj)
-            goto ed
-            ::custom::
-            obj:Nui(dt)
-            goto ed
-            ::ed::
-        end
-
-        Nui:stylePop()
-        Nui:windowEnd()
-    end
-
+    self('update', dt)
+    if not demo.open then toolbar.update(self) end
 end
 
 function editTool:draw()
-    if demo.open then
-        return
-    end
-
+    if demo.open then return end
     self('draw')
-
-
+    toolbar.draw(self)
 end
 
 function editTool:keypressed(key)

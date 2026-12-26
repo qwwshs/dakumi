@@ -1,26 +1,29 @@
+local ui = require 'src.objects.workspace'
 messageBox = object:new('messageBox')
-messageBox.message = {} -- 消息列表
+messageBox.message = {}
 
 function messageBox:draw()
-    for i = 1,#self.message do
-        local alpha = 0.75 - 0.75 * easings.out_cubic((elapsed_time-self.message[i].st) /3) --透明度
-        local y = 300 +  (#self.message - i) * 35
-        local w = love.graphics.getFont():getWidth(self.message[i].text) + 10
-        love.graphics.setColor(0.3,0.3,0.3,alpha)  -- 背景板
-        love.graphics.rectangle("fill",0,y,w,25)
-        love.graphics.setColor(1,1,1,alpha)
-        love.graphics.rectangle("line",0,y,w,25)
-
-        love.graphics.setColor(1,1,1,alpha)  --文字
-        love.graphics.printf(self.message[i].text,0,y,w,'center')
-    end
-end
-function messageBox:add(mess) -- 增加信息
-    table.insert(self.message,{text = i18n:get(tostring(mess)),st = elapsed_time,alpha = 100})
-    for i = 1,#self.message do
-        if self.message[i] and elapsed_time - self.message[i].st >= 3 then --时间超过三秒
-            table.remove(self.message,i)
+    local g = love.graphics
+    for i = #self.message, 1, -1 do
+        local item = self.message[i]
+        local age = elapsed_time - item.st
+        if age >= 2.5 then
+            table.remove(self.message, i)
+        else
+            local y = 731 - (#self.message-i) * 44
+            local alpha = math.min(1, (2.5-age)*3)
+            local width = FONT.body:getWidth(item.text)+40
+            g.setColor(0.14,0.18,0.23,0.97*alpha)
+            g.rectangle('fill', 62, y, width, 36, 5)
+            g.setColor(0.40,0.90,0.81,alpha)
+            g.rectangle('fill', 62,y+5,3,26,2)
+            ui.text(item.text,82,y+18,{0.94,0.96,1,alpha})
         end
     end
-    
+end
+
+function messageBox:add(mess)
+    local text = ui.fit(FONT.body, sanitizeUtf8(i18n:get(tostring(mess))), 570)
+    if #self.message == 4 then table.remove(self.message, 1) end
+    table.insert(self.message, {text=text, st=elapsed_time})
 end

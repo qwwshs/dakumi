@@ -1,8 +1,4 @@
---[[
-    模块名: editTool/noteOptions
-    描述: 将假 note、note 头和 wipe 头开关合并到一个 Nuklear group
-]]
-
+-- 工具栏横向音符选项。
 local noteOptions = object:new('noteOptions')
 noteOptions.type = 'custom'
 noteOptions.layout = require 'config.layouts.editTool'
@@ -19,13 +15,13 @@ function noteOptions:update(dt)
 end
 
 function noteOptions:Nui()
-    if Nui:groupBegin('note_options', 'border') then
-        Nui:layoutRow('dynamic', 20, 1)
-        for _, control in ipairs(self.controls) do
-            Nui:checkbox(i18n:get(control.text), control)
-        end
-        Nui:groupEnd()
+    local ly = self.layout
+    Nui:stylePush({checkbox={border=1,['border color']=settings.theme=='light' and '#8995AB' or '#536079'}})
+    for i, control in ipairs(self.controls) do
+        Nui:layoutSpacePush(ly.optionsX + (i-1) * ly.optionW, ly.fieldY, ly.optionW, ly.fieldH)
+        Nui:checkbox(i18n:get(control.text), control)
     end
+    Nui:stylePop()
 end
 
 return noteOptions

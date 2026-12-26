@@ -1,65 +1,47 @@
---denom播放
-local CoordinateService = require("src.services.coordinateService")
-denomPlay = object:new('denomPlay')
-local beat_y = 0
-local fontHeight = love.graphics.getFont():getHeight() --字体高度
-local print_w = 35
-function denomPlay:draw()
-    local isbeat = 1
-    local isdenom = 1
-    local r, g, b = 1, 1, 1
-    local start_beat = CoordinateService:yToBeat(WINDOW.h)
-    local end_beat = CoordinateService:yToBeat(0)
-    for i = math.floor(start_beat * denom.denom), math.ceil(end_beat * denom.denom) do
-        isbeat = i / denom.denom
-        beat_y = CoordinateService:toY(isbeat)
-        if beat_y > WINDOW.h then
-            goto next
-        elseif beat_y < 0 then
-            break
-        end
-        if math.floor(isbeat) == isbeat then
-            goto beat
-        else
-            goto denom
-        end
-        ::beat::
-        love.graphics.setColor(play.colors.white)                                                          -- 节拍线颜色
-        love.graphics.rectangle("fill", play.layout.left_boundary, beat_y, play.layout.right_boundary, 1) -- 节拍线
-        love.graphics.push()
-            love.graphics.translate(play.layout.right_boundary + fontHeight + 2, beat_y )
-            love.graphics.rotate(math.rad(90))
-            love.graphics.printf(math.floor(isbeat),0,0, print_w, "center")
-        love.graphics.pop()
-        goto next
+-- 以判定线为基准绘制整拍、半拍和细分线。过密时仅省略不可分辨的辅助线。
+local Coordinate = require 'src.services.coordinateService'
+local draw = require 'src.objects.workspace'
+local denomPlay = object:new('denomPlay')
 
-        ::denom::
-        isdenom = math.floor(isbeat * denom.denom) - math.floor(isbeat) * denom.denom
-        r, g, b = unpack(play.colors.denom)
-        if denom.denom % 3 == 0 and denom.denom % 4 ~= 0 then
-            r, g, b = unpack(play.colors.denom3and4)
-        end
-
-        if isdenom % 2 == 0 and denom.denom % 2 == 0 then
-            if isdenom == denom.denom / 2 then      --中线
-                r, g, b = unpack(play.colors.denomMid)
-            else
-                r, g, b = unpack(play.colors.denom2)
-            end
-        end
-        love.graphics.setColor(r, g, b, settings.denom_alpha / 100)
-        love.graphics.rectangle("fill", play.layout.left_boundary, beat_y, play.layout.right_boundary, 1)
-        goto next
-
-        ::next::
+local function subdivision(i, d, colors)
+    if d % 2 == 0 then
+        if i == d/2 then return colors.denomMid end
+        if i % 2 == 0 then return colors.denom2 end
     end
-    --鼠标指针所在位置所对应的beat渲染
-    if play:mouseInPlay() then     --在play里面
-        --根据距离反推出beat
-        love.graphics.setColor(play.colors.white_half)
-        love.graphics.rectangle("fill", play.layout.right_boundary,
-            CoordinateService:toY(beat:get(beat:toNearby(CoordinateService:yToBeat(mouse.y)))),
-            play.layout.left_boundary - play.layout.right_boundary, 2)
+    if d % 3 == 0 and d % 4 ~= 0 then return colors.denom3and4 end
+    return colors.denom
+end
+
+function denomPlay:draw()
+    local c, ly = play.colors, play.layout
+    local bottom, step = math.min(WINDOW.h, settings.judge_line_y + 12), denom.denom
+    local pixels = denom.scale * 100
+    if pixels/step < 3 then step = 1 end
+    local start = math.ceil(Coordinate:yToBeat(bottom)*step)
+    local last = math.floor(Coordinate:yToBeat(ly.y)*step)
+    local right = ly.right_boundary
+    for i = start,last do
+        local part = i % step
+        local y = math.floor(Coordinate:toY(i/step)+0.5)
+        if part == 0 then
+            local integer = i/step
+            draw.box(c.beat, ly.left_boundary, y, ly.w, 1)
+            if integer % math.max(1,math.ceil(22/pixels)) == 0 then
+                love.graphics.push('all')
+                love.graphics.translate(right+10, y)
+                love.graphics.rotate(math.pi/2)
+                draw.text(integer, -26, 0, draw.colors.muted, FONT.normal, 52, 'center')
+                love.graphics.pop()
+            end
+        else
+            local color = subdivision(part, step, c)
+            love.graphics.setColor(color[1],color[2],color[3], (color[4] or 1)*settings.denom_alpha/100)
+            love.graphics.rectangle('fill',ly.left_boundary,y,ly.w,1)
+        end
+    end
+    if play:mouseInPlay() then
+        local pos = beat:toNearby(Coordinate:yToBeat(mouse.y))
+        draw.box(c.white_half, ly.left_boundary, math.floor(Coordinate:toY(pos)), ly.w, 1)
     end
 end
 

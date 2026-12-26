@@ -1,5 +1,6 @@
 local AudioService = require('src.services.audioService')
 local play = group:new('play')
+local draw = require 'src.objects.workspace'
 local ChartService = require("src.services.chartService")
 local CoordinateService = require("src.services.coordinateService")
 local ThemeService = require("src.services.themeService")
@@ -58,11 +59,10 @@ function play:draw()
     if demo.open then
         return
     end
-    -- 主题可单独指定 demo 底色；未配置时日间沿用黑底。
+    -- 明暗主题共用深色谱面，保证自定义贴图及波形对比度。
     local demoColor = ThemeService:editorColor(settings.theme, 'demo_background')
     if demoColor or settings.theme == 'light' then
-        love.graphics.setColor(demoColor or {0, 0, 0, 1})
-        love.graphics.rectangle('fill', self.layout.demo.x, self.layout.demo.y,
+        draw.box(demoColor or {0.11,0.13,0.18}, self.layout.demo.x, self.layout.demo.y,
             self.layout.demo.w, self.layout.demo.h)
     end
     love.graphics.setColor(1, 1, 1, settings.bg_alpha / 100)
@@ -94,11 +94,12 @@ function play:draw()
 
     self('draw')
 
-    love.graphics.setColor(1, 1, 1) --总 note event 数
-    local str = 'note: ' .. ChartService:getNoteCount() .. '  event: ' .. ChartService:getEventCount()
-    love.graphics.printf(str, self.layout.demo.x, settings.judge_line_y + 60, self.layout.demo.w, "center")
-
-    if ChartService:isEditingEffect() then return end
+    if ChartService:isEditingEffect() or not tabs:isSingle() then return end
+    love.graphics.push('all')
+    draw.clip(self.layout.slider.w, self.layout.y, self.layout.demo.w-self.layout.slider.w,
+        math.max(0, settings.judge_line_y-self.layout.y))
+    love.graphics.setLineJoin('bevel')
+    love.graphics.setLineWidth(2)
     --event渲染 于demo侧
     for _, eventType in pairs(event_property_type) do
         love.graphics.setColor(self.colors.eventInDemo[eventType])
@@ -111,14 +112,14 @@ function play:draw()
             local y = CoordinateService:toY(isevent:getBeatValue())
             local y2 = CoordinateService:toY(isevent:getBeat2Value())
             if not (y2 > WINDOW.h or y < 0) then
-                -- beizer曲线
-                for k = 1, 100 do
-                    local nowx = fTrack:to_play_track_x(isevent:getFrom()) +
-                        fEvent:getTrans(isevent, k / 100) *
-                        (fTrack:to_play_track_x(isevent:getTo()) - fTrack:to_play_track_x(isevent:getFrom()))
-                    local nowy = y + (y2 - y) * k / 100
-                    love.graphics.rectangle("fill", nowx, nowy - (y2 - y) / 100, 5, (y2 - y) / 100) --减去一个 (y2 - y)/10是为了与头对齐
+                local from = fTrack:to_play_track_x(isevent:getFrom())
+                local delta = fTrack:to_play_track_x(isevent:getTo()) - from
+                local points = {}
+                for k = 0, 100 do
+                    points[#points+1] = from + fEvent:getTrans(isevent, k/100)*delta
+                    points[#points+1] = y + (y2-y)*k/100
                 end
+                love.graphics.line(points)
             elseif y2 > WINDOW.h then
                 break
             end
@@ -132,16 +133,19 @@ function play:draw()
     local track_end_x = fTrack:to_play_track(-x_offset + event_scale, 0)
     local track_width = track_end_x - track_start_x
 
-    love.graphics.setColor(self.colors.white_half)
-    for i = 1, track.fence do
-        love.graphics.rectangle("fill", track_start_x + track_width / track.fence * i, self.layout.demo.y,
-            2, self.layout.demo.h)
+    if track.fence > 0 then
+        local spacing = track_width/track.fence
+        if math.abs(spacing) >= 2 then
+            for i = 1, track.fence-1 do
+                draw.box(self.colors.fence, math.floor(track_start_x + spacing*i), self.layout.y, 1, self.layout.h)
+            end
+        end
+        if self:mouseInPlay() and self:mouseInDemo() then
+            local selected = track_start_x + spacing*fTrack:track_get_near_fence()
+            draw.box(self.colors.cyan_bright, selected, self.layout.y, 1, self.layout.h)
+        end
     end
-    if track_width / track.fence * fTrack:track_get_near_fence() < track_width then
-        love.graphics.setColor(self.colors.cyan_bright)
-        love.graphics.rectangle("fill", track_start_x + track_width / track.fence * fTrack:track_get_near_fence(),
-            self.layout.demo.y, 2, self.layout.demo.h)
-    end
+    love.graphics.pop()
 end
 
 function play:keypressed(key)

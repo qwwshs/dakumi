@@ -145,11 +145,11 @@ function Gtrack:Nui()
         local trackType = ChartService:getTrackField(trackId, 'type')
         local position = allTrackPos[trackId] or {x = 0, w = 0}
         if self:matches(trackId, position, name) then
-            if Nui:button(trackId .. ' x:' .. tostring(position.x) .. ' w:' ..
-                tostring(position.w) .. ' name:' .. tostring(name or '') ..
-                ' type:' .. tostring(trackType or '')) then
-                track:to(trackId)
-            end
+            local label = string.format('%d   X %.2f   W %.2f', trackId, position.x, position.w)
+            if name and name ~= '' then label = label..'   '..name end
+            if trackId == track.track then label = '•  '..label end
+            if Nui:button(label) then track:to('track', trackId) end
+            if Nui:widgetIsHovered() then Nui:tooltip(label..'   '..tostring(trackType or '')) end
             if Nui:button(i18n:get('edit')) then
                 sidebar:to('track edit', trackId)
                 break

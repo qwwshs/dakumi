@@ -23,6 +23,11 @@ function edit:load()
 end
 
 function edit:update(dt)
+    if self.returnToLibrary then
+        self.returnToLibrary = false
+        room:to('menu')
+        return
+    end
     self('update',dt)
 end
 
@@ -41,15 +46,18 @@ end
 -- 特殊控件的优先命中属于场景，输入路由不依赖 tabs。
 function edit:inputBeforeUI(method, x, y, button)
     if demo.open then return false end
-    if method == 'mousepressed' then return tabs:handleRulerToggleClick(x, y, button) end
+    if method == 'mousepressed' then
+        return tabs:handleRulerToggleClick(x,y,button) or tabs:handleTitleClick(x,y,button)
+    end
     if method == 'keypressed' and tabs:isRenaming() then
         tabs:keypressed(x)
         return true
     end
 end
 
--- UI 消费滚轮后仅通知侧栏，保留列表滚动补偿，不广播到编辑轨道。
+-- UI 消费滚轮后，只通知工具栏和侧栏，避免同时滚动谱面。
 function edit:uiWheelmoved(x, y)
+    if mouse.y < editTool.layout.h then editTool:wheelmoved(x, y) end
     sidebar:wheelmoved(x, y)
 end
 

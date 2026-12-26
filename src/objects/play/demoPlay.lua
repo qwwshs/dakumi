@@ -1,11 +1,13 @@
 local AudioService = require('src.services.audioService')
 --轨道渲染
 local ChartService = require("src.services.chartService")
-local NoteSkin = require("src.services.noteSkin")
+local NoteSkin = require 'src.objects.play.editorSkin'
+local draw = require 'src.objects.workspace'
 local EffectService = require('src.services.effectService')
 local ThemeService = require("src.services.themeService")
 local demoPlay = object:new("demoPlay")
 local layout = require 'config.layouts.play'.demo
+NoteSkin.capture(isImage)
 local trackZindex = {} --轨道层级
 demoPlay.sw = 1
 demoPlay.sh = 1
@@ -92,7 +94,7 @@ function demoPlay:draw()
 
     for i = 1, #all_track do                                      --轨道底板绘制
         local effect = play:get_effect(all_track[i])
-        love.graphics.setColor(0, 0, 0, 0.5 * effect.track_alpha / 100)
+        love.graphics.setColor(0, 0, 0, (demo.open and 0.5 or 0.17) * effect.track_alpha / 100)
         local x, w = all_track_pos[all_track[i]].track_x, all_track_pos[all_track[i]].track_w
         x = x * sw
         w = w * sw
@@ -110,52 +112,42 @@ function demoPlay:draw()
         x = x * sw
         w = w * sw
         if track.track == all_track[i] and (not demo.open) then      --选择到的底板
-            love.graphics.setColor(play.colors.white_dim)
-            love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
+            love.graphics.setColor(play.colors.selectedLane)
+            love.graphics.rectangle("fill", x, 0, w, judgePos)
         end
         if w ~= 0 then
-            love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)  --侧线
-            love.graphics.rectangle("line", x, 0, w, WINDOW.h)
+            if demo.open then love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)
+            else love.graphics.setColor(play.colors.lane) end
+            love.graphics.rectangle("line", x, 0, w, demo.open and WINDOW.h or judgePos)
         elseif w == 0 and track_w0thenShow == 1 then
-            love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)  --侧线
+            if demo.open then love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)
+            else love.graphics.setColor(play.colors.lane) end
             love.graphics.rectangle("line", x, 0, 0.01, WINDOW.h)
         end
-        if not demo.open then
-            love.graphics.setColor(play.colors.white)        --轨道编号 与名称
-            if track.track == all_track[i] then
-                love.graphics.setColor(play.colors.cyan)     --轨道编号
-            end
-            local str = ""
-            if track_name ~= '' then
-                str = "(" .. track_name .. ")"
-            end
-            love.graphics.printf(all_track[i] .. str, x, judgePos - 20, 100, "center")
+        if not demo.open and w > 12 and tabs:isSingle() then
+            local str = tostring(all_track[i])
+            if track_name and track_name ~= '' then str = str..'  '..track_name end
+            local active = track.track == all_track[i]
+            if active then draw.box(play.colors.selectedLane, x, judgePos+3, w, 31) end
+            draw.text(str, x, judgePos+18, active and play.colors.judge or {0.65,0.7,0.8},
+                FONT.normal, w, 'center')
         end
     end
 
     --游玩区域侧线
-    love.graphics.setColor(play.colors.white_half)
     local x_offset = ChartService:getPreferenceField('x_offset')
     local event_scale = ChartService:getPreferenceField('event_scale')
-    local x, w = fTrack:to_play_track(-x_offset, 0.002 * event_scale)
-    x = x * sw
-    w = w * sw
-    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
-    x, w = fTrack:to_play_track(-x_offset + event_scale, 0.002 * event_scale)
-    x = x * sw
-    w = w * sw
-    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
+    if demo.open then
+        for _, side in ipairs({0,1}) do
+            local x,w = fTrack:to_play_track(-x_offset + side*event_scale, 0.002*event_scale)
+            love.graphics.setColor(play.colors.white_half)
+            love.graphics.rectangle("fill", x*sw, 0, w*sw, WINDOW.h)
+            x,w = fTrack:to_play_track(-x_offset + (side*1.02-0.01)*event_scale, 0.005*event_scale)
+            love.graphics.setColor(play.colors.white)
+            love.graphics.rectangle("fill", x*sw, 0, w*sw, WINDOW.h)
+        end
+    end
 
-    love.graphics.setColor(play.colors.white) --游玩区域侧线(外侧)
-    x, w = fTrack:to_play_track(-x_offset - 0.01 * event_scale, 0.005 * event_scale)
-    x = x * sw
-    w = w * sw
-    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
-    x, w = fTrack:to_play_track(-x_offset + 1.01 * event_scale, 0.005 * event_scale)
-    x = x * sw
-    w = w * sw
-    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
-    
     trackZindex = {} --清空轨道层级
     local temptab = {}
     --按zindex分组轨道
@@ -274,6 +266,13 @@ function demoPlay:draw()
     -- 判定线下方也允许绘制尚未判定的音符，不再添加遮挡板。
     local start_x = fTrack:to_play_track(-x_offset, 0) * sw
     local end_x = fTrack:to_play_track(-x_offset + event_scale, 0) * sw
+
+    if not demo.open then
+        draw.box(ThemeService:judgeColor(settings.theme,'inner') or play.colors.judge,
+            start_x, judgePos-1, end_x-start_x, 3)
+        love.graphics.pop()
+        return
+    end
 
     --进度条
     local progress_bar = fTrack:to_play_track(-x_offset + event_scale * 0.2, 0) * sw

@@ -68,12 +68,14 @@ end
 --- 绘制频谱图
 function FFT:draw()
     if not fft_start then return end
-    local barHeight = WINDOW.nowH / (fftSize / 10)
-    love.graphics.setColor(menu.color.white_half)
-    for i = 1, #fftArray - 1 do
-        local barWidth = fftArray[i] * WINDOW.nowW
-        local barWidth_next = fftArray[i + 1] * WINDOW.nowW
-        love.graphics.line(barWidth, (i - 1) * barHeight + 1, barWidth_next, i * barHeight)
+    local box = require('config.layouts.menu').spectrum
+    local bars = math.floor(box.w / 5)
+    local color = require('config.colors.theme').accent
+    love.graphics.setColor(color[1], color[2], color[3], 0.65)
+    for i = 1, bars do
+        local energy = fftArray[i] or 0
+        local h = math.min(box.h, 2 + math.sqrt(math.max(0,energy)) * box.h * 3)
+        love.graphics.rectangle('fill',box.x + (i-1)*5, box.y+box.h-h,3,h)
     end
 end
 
