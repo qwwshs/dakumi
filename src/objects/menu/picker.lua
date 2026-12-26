@@ -6,10 +6,10 @@ local picker = {}
 local plugins = require 'src.utils.plugin'
 
 -- 导入插件可声明扩展名供选择器过滤，实际读取仍由导入服务审核。
-local function extensions(chart)
-    if not chart then return {'mp3','ogg','wav'} end
-    local list = {'json','d3'}
-    local seen = {json=true,d3=true}
+local function extensions()
+    local list = {'mp3','ogg','wav','json','d3'}
+    local seen = {}
+    for _, ext in ipairs(list) do seen[ext] = true end
     for _, name in ipairs(plugins:getPluginNames()) do
         local plugin = plugins:getPlugin(name)
         if plugin.type == 'import' and type(plugin.extensions) == 'table' then
@@ -33,10 +33,9 @@ function picker:import(file)
     menu:filedropped(nativefs.newFile(file))
 end
 
-function picker:open(kind)
-    local chart = kind == 'chart'
-    local list = extensions(chart)
-    self.title = i18n:get(chart and 'import chart' or 'import audio')
+function picker:open()
+    local list = extensions()
+    self.title = i18n:get('import')
     self.formats = {}
     for _, ext in ipairs(list) do self.formats[ext] = true end
     self.caption = self.title .. '    /    ' .. table.concat(list,'   '):upper()

@@ -82,8 +82,8 @@ function list:draw()
     ui.button(337,93,38,36,'refresh',nil,function() menu:flushed() end,'ghost',i18n:get('flushed') .. '   F5')
     local active = self.focused
     local hot = ui.target(24,144,352,40,function() self:search() end)
-    ui.box(c.field,24,144,352,40,6)
-    ui.outline(active and c.accent or hot and c.dim or c.edge,24,144,352,40,6)
+    ui.box(c.field,24,144,352,40,20)
+    if active or hot then ui.outline(active and c.accent or c.dim,24,144,352,40,20) end
     ui.icon('search',45,164,active and c.accent or c.dim,17)
     if not active and self.query == '' then
         ui.text(i18n:get('search'),64,164,c.dim)
@@ -105,15 +105,15 @@ function list:draw()
             if presses == 2 then view.open() end
         end, name)
         if selected or hovered then
-            ui.box(selected and c.selected or c.control,x,y,box.w,box.row-3,6)
+            ui.box(selected and (hovered and c.selectedHover or c.selected) or c.field,x,y,box.w,box.row-3,(box.row-3)/2)
         end
         if selected then
-            ui.box(c.accent,x,y+12,3,26,1)
+            if c.style ~= 'material' then ui.box(c.accent,x,y+9,3,32) end
             ui.icon(Audio:isPlaying() and 'equalizer' or 'music',x+27,y+25,c.accent,17)
         else
             ui.text(string.format('%02d', index),x+6,y+25,c.dim,FONT.normal,42,'center')
         end
-        ui.text(name,x+55,y+25,selected and c.accent or c.text,FONT.body,box.w-96)
+        ui.text(name,x+55,y+25,selected and c.onSelected or c.text,FONT.body,box.w-96)
         if selected then ui.icon('right',x+box.w-20,y+25,c.accent,16) end
     end
     if #self.matches > box.rows then

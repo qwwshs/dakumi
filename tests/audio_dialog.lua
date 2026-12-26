@@ -40,13 +40,13 @@ assert(fallback == 1 and #imported == 1)
 picker:open()
 assert(commands[#commands]:find('choose file',1,true) and imported[2]=='/tmp/夏日.ogg')
 
--- 两种桌面都使用谱面专用文件过滤器，取消后直接返回。
+-- 两种桌面都使用统一文件过滤器，取消后直接返回。
 results = {'\n\n0','\n1'}
-picker:open('chart')
-assert(commands[#commands]:find('choose file of type {"json", "d3"}',1,true))
+picker:open()
+assert(commands[#commands]:find('choose file of type {"mp3", "ogg", "wav", "json", "d3"}',1,true))
 platform = 'Linux'
-picker:open('chart')
-assert(commands[#commands]:find('*.json *.d3 *.JSON *.D3',1,true))
+picker:open()
+assert(commands[#commands]:find('*.mp3 *.ogg *.wav *.json *.d3 *.MP3 *.OGG *.WAV *.JSON *.D3',1,true))
 assert(#imported == 2 and fallback == 1)
 assert(not pcall(dialog.open, 'title', {'json', 'bad;name'}))
 
@@ -70,15 +70,13 @@ dialog.open = function(title, extensions)
     chartTitle, list = title, table.concat(extensions,',')
     return true, 'C:/Charts/星光.T3PKG'
 end
-picker:open('chart')
-assert(chartTitle == 'import chart' and list == 'json,d3,t3pkg,t3proj')
-assert(imported[4] == 'C:/Charts/星光.T3PKG' and picker.formats.d3 and not picker.formats.mp3)
-dialog.open = function() return true, nil end
-picker:open('chart')
-assert(#imported == 4 and fallback == 2)
 picker:open()
-assert(picker.formats.ogg and not picker.formats.json)
--- 系统选择器不可用时，内置浏览器也应切换相同的文件类型。
+assert(chartTitle == 'import' and list == 'mp3,ogg,wav,json,d3,t3pkg,t3proj')
+assert(imported[4] == 'C:/Charts/星光.T3PKG' and picker.formats.d3 and picker.formats.mp3)
+dialog.open = function() return true, nil end
+picker:open()
+assert(#imported == 4 and fallback == 2)
+-- 系统选择器不可用时，内置浏览器也应显示相同的文件类型。
 dialog.open = function() return false end
 picker.browse = browse
 nativefs.getWorkingDirectory = function() return '/fixtures' end
@@ -87,11 +85,10 @@ nativefs.getDirectoryItemsInfo = function()
     return {{name='demo.wav',type='file'}, {name='folder',type='directory'},
         {name='chart.JSON',type='file'}, {name='bundle.T3PKG',type='file'}}
 end
-picker:open('chart')
-assert(view.modal and #picker.entries == 3 and picker.entries[1].type == 'directory')
-assert(picker.entries[2].name == 'bundle.T3PKG' and picker.entries[3].name == 'chart.JSON')
-view.modal = false
 picker:open()
-assert(view.modal and #picker.entries == 2 and picker.entries[2].name == 'demo.wav')
+assert(view.modal and #picker.entries == 4 and picker.entries[1].type == 'directory')
+assert(picker.entries[2].name == 'bundle.T3PKG' and picker.entries[3].name == 'chart.JSON')
+assert(picker.entries[4].name == 'demo.wav')
+view.modal = false
 manager:unregister('picker-test')
 print('PASS: native chart and audio dialogs, plugin filters, cancellation, fallback, Unicode')

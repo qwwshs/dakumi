@@ -17,12 +17,12 @@ end
 
 function ui.box(color, x, y, w, h, r)
     love.graphics.setColor(color)
-    love.graphics.rectangle('fill', x, y, w, h, r or 0)
+    love.graphics.rectangle('fill', x, y, w, h, c.radius(r))
 end
 
 function ui.outline(color, x, y, w, h, r)
     love.graphics.setColor(color)
-    love.graphics.rectangle('line', x + 0.5, y + 0.5, w - 1, h - 1, r or 0)
+    love.graphics.rectangle('line', x + 0.5, y + 0.5, w - 1, h - 1, c.radius(r))
 end
 
 -- 按 UTF-8 码点截断过长的曲名。
@@ -131,25 +131,43 @@ end
 
 function ui.button(x, y, w, h, icon, label, action, style, hint)
     local hot = ui.target(x, y, w, h, action, hint)
-    ui.control(x, y, w, h, icon, label, style, hot, hot and ui.pressed, not action)
+    ui.control(x, y, w, h, icon, label, style, hot, hot and ui.pressed and ui.pressed.x == x and ui.pressed.y == y, not action)
 end
 
 function ui.control(x, y, w, h, icon, label, style, hot, down, disabled)
-    local bg, fg = c.control, c.text
-    if style == 'primary' then
-        bg, fg = hot and c.bright or c.accent, c.ink
+    local bg = down and c.controlDown or hot and c.hover or c.control
+    local fg = c.text
+    if disabled then
+        bg, fg = c.subtle, c.dim
+    elseif style == 'primary' then
+        bg = down and c.primaryDown or hot and c.primaryHover or c.primary
+        fg = c.ink
     elseif style == 'danger' then
-        bg, fg = hot and c.danger or nil, hot and c.red or c.muted
+        bg, fg = down and c.dangerDown or hot and c.danger or nil, c.red
     elseif style == 'ghost' then
-        bg, fg = hot and c.hover or nil, hot and c.text or c.muted
+        if not hot and not down then bg = nil end
+        fg = c.accent
     elseif style == 'selected' then
-        bg, fg = c.selected, c.accent
-    elseif hot then
-        bg = c.hover
+        bg = down and c.selectedDown or hot and c.selectedHover or c.selected
+        fg = c.onSelected
     end
-    if disabled then bg, fg = c.subtle, c.dim end
-    if down then bg = style == 'primary' and c.pressed or c.edge end
-    if bg then ui.box(bg, x, y, w, h, 6) end
+    if c.style == 'github' and style ~= 'ghost' then
+        if style == 'danger' and not disabled then
+            if hot or down then fg = c.ink else bg = c.control end
+        end
+        local border = hot and c.dim or c.edge
+        if style == 'primary' and not disabled then border = c.primaryHover end
+        ui.box(border,x,y,w,h,6)
+        ui.box(bg,x+1,y+1,w-2,h-2,5)
+    elseif c.style == 'brutalist' and style ~= 'ghost' then
+        local offset = down and 2 or 0
+        if not down and not disabled then ui.box(c.text,x+3,y+3,w-3,h-3) end
+        x,y,w,h = x+offset,y+offset,w-3,h-3
+        ui.box(disabled and c.dim or style == 'danger' and c.red or c.text,x,y,w,h)
+        ui.box(bg or c.control,x+2,y+2,w-4,h-4)
+    elseif bg then
+        ui.box(bg, x, y, w, h, math.min(w, h) / 2)
+    end
     local center = x + w / 2
     if icon then
         ui.icon(icon, center - (label and (FONT.body:getWidth(label) + 8) / 2 or 0), y + h / 2, fg, 18)

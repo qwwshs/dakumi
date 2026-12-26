@@ -21,32 +21,25 @@ local function import()
     require('src.objects.menu.picker'):open()
 end
 
-function view.importChart()
-    require('src.objects.menu.picker'):open('chart')
-end
-
 local function header()
     ui.box(c.bar, 0, 0, WINDOW.w, layout.header)
     ui.brand(25, 36)
     ui.box(c.edge, 170, 19, 1, 34)
     ui.icon('grid', 206, 36, c.accent, 18)
     ui.text(tr('library'), 228, 36, c.text, FONT.label)
-    local shift = #menu.chartTab == 0 and 170 or 0
-    ui.button(984+shift, 16, 117, 40, 'book', tr('docs'), function() love.system.openURL(PATH.web.dakumi) end, 'ghost')
-    ui.button(1106+shift, 16, 111, 40, 'github', 'GitHub', function() love.system.openURL(PATH.web.github) end, 'ghost')
-    ui.box(c.edge, 1234+shift, 22, 1, 28)
-    ui.button(1254+shift, 16, 150, 40, 'folder', tr('open library'), actions.fileTool[5].func)
-    if #menu.chartTab > 0 then
-        ui.button(1416, 16, 158, 40, 'import', tr('import audio'), import, 'primary')
-    end
+    ui.button(984, 16, 117, 40, 'book', tr('docs'), function() love.system.openURL(PATH.web.dakumi) end, 'ghost')
+    ui.button(1106, 16, 111, 40, 'github', 'GitHub', function() love.system.openURL(PATH.web.github) end, 'ghost')
+    ui.box(c.edge, 1234, 22, 1, 28)
+    ui.button(1254, 16, 150, 40, 'folder', tr('open library'), actions.fileTool[5].func)
+    ui.button(1416, 16, 158, 40, 'import', tr('import'), import, 'primary')
     ui.box(c.edge, 0, layout.header-1, WINDOW.w, 1)
 end
 
 -- 无封面时使用静态等高线，只生成一次画布。
 local landscape, contourTheme
 local function contours(x, y, w, h)
-    if not landscape or contourTheme ~= settings.theme then
-        contourTheme = settings.theme
+    if not landscape or contourTheme ~= settings.theme .. c.style then
+        contourTheme = settings.theme .. c.style
         landscape = g.newCanvas(1200,420)
         g.push('all')
         g.setCanvas(landscape)
@@ -82,9 +75,7 @@ local function empty()
     ui.icon('logo',800,255,c.accent,90)
     ui.text(tr('first chart'),0,496,c.text,FONT.heading,WINDOW.w,'center')
     ui.text(tr('drop here'),0,549,c.muted,FONT.label,WINDOW.w,'center')
-    ui.button(578,600,214,52,'import',tr('import audio'),import,'primary')
-    ui.button(808,600,214,52,'chart',tr('import chart'),view.importChart)
-    ui.text(tr('empty import hint'),0,690,c.dim,FONT.normal,WINDOW.w,'center')
+    ui.text(tr('empty import hint'),0,598,c.dim,FONT.normal,WINDOW.w,'center')
 end
 
 local function cover()

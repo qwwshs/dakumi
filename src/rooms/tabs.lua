@@ -36,28 +36,38 @@ infoFont:setFilter('linear', 'nearest')
 -- 标签页窗口有独立的 Nuklear 样式，需在每帧按当前主题取色。
 local tabColors = {
     dark = {
-        border = '#383E4E', tab = '#1B1D24', activeTab = '#252B3B',
-        draggedTab = '#393F50', tabBorder = '#383E4E',
-        close = {'#2B2F3B', '#853E53', '#AB4C65'},
-        laneOn = {'#344D80', '#40609A', '#496CAB'},
-        laneOff = {'#14161E', '#22252E', '#2B2F3B'},
-        plus = {'#2B2F3B', '#393F50', '#293D68'},
-        bar = {0.106, 0.114, 0.141}, thumb = {0.42, 0.51, 0.70},
+        border = '#49454F', tab = '#211F26', activeTab = '#2B2930',
+        draggedTab = '#383440', tabBorder = '#49454F',
+        close = {'#36343B', '#4C292B', '#663435'},
+        laneOn = {'#57447D', '#675391', '#49376C'},
+        laneOff = {'#3C3942', '#48444F', '#514C59'},
+        plus = {'#36343B', '#45424B', '#504D57'},
+        bar = {0.129, 0.122, 0.149}, thumb = {0.65, 0.62, 0.68},
     },
     light = {
-        border = '#CCD2E2', tab = '#E9EDF6', activeTab = '#F6F7FC',
-        draggedTab = '#D9E0EF', tabBorder = '#C0C9DC',
-        close = {'#E6EAF3', '#FCE2E5', '#F4BDCB'},
-        laneOn = {'#CCDCFF', '#B9CFFB', '#A7BFF8'},
-        laneOff = {'#E7EAF2', '#D9E0EF', '#CCD2E2'},
-        plus = {'#E6EAF3', '#D9E0EF', '#DAE5FF'},
-        bar = {0.96, 0.97, 0.99}, thumb = {0.54, 0.63, 0.79},
+        border = '#CAC4D0', tab = '#F3EDF7', activeTab = '#FFFBFF',
+        draggedTab = '#EDE7F2', tabBorder = '#CAC4D0',
+        close = {'#E8E1ED', '#FFE9E6', '#FFDAD6'},
+        laneOn = {'#D7C5FF', '#CAB4F7', '#BFA6EF'},
+        laneOff = {'#E9E5ED', '#DED9E4', '#D4CEDC'},
+        plus = {'#E8E1ED', '#DED7E6', '#D2CADB'},
+        bar = {0.953, 0.929, 0.969}, thumb = {0.52, 0.49, 0.56},
     },
 }
 
 local function currentTabColors()
     local mode = settings.theme == 'light' and 'light' or 'dark'
-    return ThemeService:tabColors(mode, tabColors[mode])
+    local c, hex = draw.colors, draw.hex
+    if c.style == 'dakumi' then return ThemeService:tabColors(mode, require('config.colors.dakumi').tabs[mode]) end
+    if c.style == 'material' then return ThemeService:tabColors(mode, tabColors[mode]) end
+    local controls = {hex(c.control), hex(c.hover), hex(c.controlDown)}
+    return ThemeService:tabColors(mode, {
+        border=hex(c.edge), tab=hex(c.bar), activeTab=hex(c.panel),
+        draggedTab=hex(c.hover), tabBorder=hex(c.edge), bar=c.bar, thumb=c.dim,
+        close={hex(c.control), hex(c.danger), hex(c.dangerDown)},
+        laneOn={hex(c.selected), hex(c.selectedHover), hex(c.selectedDown)},
+        laneOff=controls, plus=controls,
+    })
 end
 
 local function clamp(v, lo, hi)

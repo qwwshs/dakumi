@@ -32,9 +32,8 @@ function charts:draw()
     ui.box(c.edge,x,384,w,1)
     ui.text(tr('charts'),x,419,c.text,FONT.title)
     ui.text(#rows,x+100,420,c.dim)
-    ui.button(x+w-304,400,146,38,'import',tr('import chart'),view.importChart)
     ui.button(x+w-146,400,146,38,'plus',tr('new chart'),view.newChart)
-    ui.box(c.panel,x,448,w,36,4)
+    ui.box(c.panel,x,448,w,36,12)
     for _, col in ipairs({{64,'chart'}, {410,'chartor'}, {650,'BPM'}, {812,'note'}, {969,'event'}}) do
         ui.text(tr(col[2]),x+col[1],466,c.muted,FONT.normal)
     end
@@ -47,9 +46,12 @@ function charts:draw()
             menu:selectChart(i)
             if presses == 2 then view.open() end
         end,row.file)
-        if hot or selected then ui.box(selected and c.selected or c.panel,x,y,w,box.row,4) end
-        if selected then ui.box(c.accent,x,y+8,3,box.row-16,1) end
-        local color = not row.is_true_chart and c.red or selected and c.accent or c.text
+        if hot or selected then
+            local fill = selected and (hot and c.selectedHover or c.selected) or c.panel
+            ui.box(fill,x,y+1,w,box.row-2,16)
+        end
+        if selected and c.style ~= 'material' then ui.box(c.accent,x,y+8,3,box.row-16) end
+        local color = not row.is_true_chart and c.red or selected and c.onSelected or c.text
         ui.icon('chart',x+32,y+28,color,18)
         ui.text(row.name,x+64,y+28,color,FONT.label,320)
         if row.is_true_chart then
@@ -61,7 +63,6 @@ function charts:draw()
             ui.text(tr('Error chart'),x+410,y+28,c.red)
         end
         if selected then ui.icon('check',x+w-28,y+28,c.accent,18) end
-        ui.box(c.subtle,x,y+box.row-1,w,1)
     end
     if #rows > box.rows then
         local k = box.rows*box.row/#rows

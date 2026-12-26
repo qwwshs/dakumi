@@ -253,6 +253,7 @@ meta_settings = {
         spectrogram_ruler = 1,          -- 是否显示判定线下方的频率尺
         selection_mode = 'shift',
         paste_preview_alpha = 0.75,     -- 粘贴预览透明度
+        ui_style = 'material',
         theme = 'dark'                  -- 界面主题：dark / light
     }
 }

@@ -113,7 +113,7 @@ local workspaceColors = require 'config.colors.theme'
 function setUiTheme(theme)
     theme = theme == 'light' and 'light' or 'dark'
     settings.theme = theme
-    local palette = workspaceColors.setTheme(theme)
+    local palette = workspaceColors.setTheme(theme, settings.ui_style)
     -- 老主题的曲库底色与文字先作为默认值，workspace 中的显式颜色优先。
     local menuColors = ThemeService:section('menu', theme)
     for key, target in pairs({dgray='base',white='text',white_half='muted',lred='red'}) do
@@ -141,12 +141,7 @@ end
 
 setUiTheme(settings.theme)
 
-Nui:stylePush {
-    window = {rounding = 0},
-    button = {rounding = 4, ['text alignment'] = 'centered', ['image padding'] = {x = 0, y = 0}},
-    edit = {rounding = 4}, combo = {rounding = 4}, slider = {rounding = 4},
-    scrollv = {rounding = 3, ['rounding cursor'] = 3}
-}
+local appliedStyle
 room:load("start")
 
 function love.load(arg)
@@ -169,6 +164,12 @@ function love.load(arg)
 end
 
 function love.update(dt)
+    -- 在窗口布局前替换全局样式，避免弹出侧栏正在使用的局部样式。
+    if appliedStyle ~= workspaceColors.style then
+        if appliedStyle then Nui:stylePop() end
+        Nui:stylePush(workspaceColors.widgetStyle())
+        appliedStyle = workspaceColors.style
+    end
     mouse.cursor = ''
     timer.update(dt)
     elapsed_time = elapsed_time + dt

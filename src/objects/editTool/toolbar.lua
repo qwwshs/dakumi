@@ -1,4 +1,4 @@
--- 两行工具栏。时间与谱面信息由服务即时提供，按钮与输入框统一交给 Nuklear 命中。
+-- 两行工具栏。时间与谱面信息由服务即时提供，自绘按钮由场景输入路由命中，输入框由 Nuklear 处理。
 local Audio = require 'src.services.audioService'
 local Chart = require 'src.services.chartService'
 local clipboard = require 'src.utils.clipboard'
@@ -13,7 +13,6 @@ local transparent = {
     window = {background=hidden, ['fixed background']=hidden,
         padding={x=0,y=0}, spacing={x=0,y=0}},
 }
-local overlay = {button = {normal=hidden, hover=hidden, active=hidden, border=0}}
 
 local function save(tool)
     if tool:getObject('save'):click() == false then
@@ -92,6 +91,15 @@ local menus = {
 
 local menuWidth, popupWidth, itemHeight = 78, 286, 34
 
+-- 点击和高亮使用相同的游戏坐标和弹窗遮挡规则。
+local function actionAt(tool, x, y)
+    if y < ly.y + ly.buttonY or y >= ly.y + ly.buttonY + ly.buttonH then return end
+    if tool.menuOpen or palette.filterOpen or tool:getObject('noteOptions').open then return end
+    for _, action in ipairs(ly.actions) do
+        if x >= action[2] and x < action[2] + action[3] then return action end
+    end
+end
+
 -- 标题栏优先接收点击，切换标题时直接替换同一个弹窗的内容。
 function toolbar.menuInput(tool, method, x, y, button)
     if tool.pendingPaste and method == 'keypressed' and x ~= 'escape' then tool.pendingPaste = nil end
@@ -126,6 +134,12 @@ function toolbar.menuInput(tool, method, x, y, button)
             return false
         end
         tool.menuOpen = nil
+        return true
+    end
+    -- 同帧按下和松开时，逐帧查询透明按钮会漏掉点击。与工具选择共用场景路由。
+    local action = button == 1 and actionAt(tool, x, y)
+    if action then
+        actions[action[1]](tool)
         return true
     end
 end
@@ -205,18 +219,8 @@ function toolbar.update(tool)
     local opened = Nui:windowBegin('editTool', ly.x, 0, ly.w, ly.y+ly.h)
     if opened then
         menuBar(tool)
-        Nui:layoutSpaceBegin('static', ly.h, #ly.actions + #fields * 3 + 2)
-        Nui:stylePush(overlay)
-        for _, action in ipairs(ly.actions) do
-            local id, x, w = unpack(action)
-            Nui:layoutSpacePush(x, ly.buttonY, w, ly.buttonH)
-            if Nui:button('') then actions[id](tool) end
-            if Nui:widgetIsHovered() then
-                mouse.cursor = 'hand'
-                if not action[5] then Nui:tooltip(i18n:get(id)) end
-            end
-        end
-        Nui:stylePop()
+        if actionAt(tool, mouse.x, mouse.y) then mouse.cursor = 'hand' end
+        Nui:layoutSpaceBegin('static', ly.h, #fields * 3 + 2)
         denom:Nui(field)
         track:Nui(field)
         musicSpeed:Nui(field)
@@ -262,10 +266,11 @@ function toolbar.draw()
     draw.brand(16, 28)
     draw.text(menu:songTitle(), 258, 18, c.text, FONT.body, 170)
     draw.text(menu:chartTitle(), 258, 38, c.muted, FONT.normal, 170)
+    local hovered = actionAt(editTool, mouse.x, mouse.y)
     for _, action in ipairs(ly.actions) do
         local id, x, w, icon, label, style = unpack(action)
         if id == 'play pause' and Audio:isPlaying() then icon = 'pause' end
-        local hot = not editTool.menuOpen and draw.inside(x, ly.y+ly.buttonY, w, ly.buttonH)
+        local hot = action == hovered
         draw.control(x, ly.buttonY, w, ly.buttonH, icon, label and i18n:get(label),
             style, hot, hot and mouse.down)
     end

@@ -81,10 +81,13 @@ function palette:draw()
         local x = left+(i-1)*width
         local hot = draw.inside(x,0,width,height)
         local active = self.active == item[1]
-        local color = active and c.accent or c.text
+        local color = active and c.onSelected or c.text
         if hot then mouse.cursor = 'hand' end
-        if active or hot then draw.box(active and c.selected or c.hover,x+1,2,width-3,height-4,4) end
-        if active then draw.box(c.accent,x+6,height-2,width-13,2) end
+        if active or hot then
+            local fill = active and (hot and c.selectedHover or c.selected) or c.hover
+            draw.box(fill,x+1,2,width-3,height-4,(height-4)/2)
+        end
+        if active and c.style ~= 'material' then draw.box(c.accent,x+2,height-3,width-5,3) end
         picture(item,x+9,height/2,color)
         local label = item[2] or i18n:get(item[1]=='select' and 'box tool' or 'keybind.action.delete')
         draw.text(label,x+40,height/2,color,FONT.normal,width-42)

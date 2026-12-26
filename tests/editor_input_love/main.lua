@@ -48,7 +48,7 @@ if not ok then
 end
 love.run = run
 local gameLoad, gameUpdate, gameDraw = love.load, love.update, love.draw
-local frame = 0
+local frame = -8
 function love.errorhandler(message)
     print(debug.traceback(tostring(message)))
     local report=rawOpen(project..'/.zcode/editor_input_love.txt','w')
@@ -98,10 +98,42 @@ end
 
 function love.update(dt)
     frame = frame + 1
+    if frame <= 0 then
+        local style = ({'github','brutalist','dakumi','material'})[math.floor((frame+7)/2)+1]
+        settings.ui_style = style
+        setUiTheme(frame % 2 == 0 and 'dark' or 'light')
+        local colors = require 'config.colors.theme'
+        assert(colors.style == style and colors.widgetStyle().button.rounding ==
+            ({github=6,brutalist=0,dakumi=0,material=16})[style])
+    end
     Nui:frameBegin()
     gameUpdate(0.016)
     Nui:frameEnd()
-    if frame == 2 then
+    if frame == -3 then
+        AudioService:pause()
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+    elseif frame == -2 then
+        assert(AudioService:isPlaying(), 'toolbar did not start on press')
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == -1 then
+        assert(AudioService:isPlaying(), 'release toggled playback twice')
+        AudioService:pause()
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,2,false,1)
+        love.mousereleased(mouse.x,mouse.y,2,false,1)
+    elseif frame == 0 then
+        assert(not AudioService:isPlaying(), 'right click toggled playback')
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == 1 then
+        assert(AudioService:isPlaying(), 'quick toolbar click did not play')
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == 2 then
+        assert(not AudioService:isPlaying(), 'quick toolbar click did not pause')
         point(slider.x+10, slider.y+slider.h*0.5)
         love.mousepressed(mouse.x, mouse.y, 1, false, 1)
         results.dragStart = slider.down

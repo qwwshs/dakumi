@@ -21,23 +21,14 @@ function ui:imageButton(img, padding)
 end
 
 function ui:tip(...)
-    local buttonColor
-    if settings.theme == 'light' then
-        buttonColor = {
-            ['normal'] = '#CDDDFF', -- 日间模式：浅蓝底配深色文字
-            ['hover'] = '#BDD0FF',
-            ['active'] = '#A5BFF8',
-        }
-    else
-        buttonColor = {
-            ['normal'] = '#304A80',
-            ['hover'] = '#3B5991',
-            ['active'] = '#4368AA',
-        }
-    end
-    Nui:stylePush({
-        ['button'] = buttonColor,
-    })
+    local draw = require 'src.objects.workspace'
+    local c, hex = draw.colors, draw.hex
+    local text = hex(c.ink)
+    Nui:stylePush({button = {
+        normal = hex(c.primary), hover = hex(c.primaryHover), active = hex(c.primaryDown),
+        ['text normal'] = text,
+        ['text hover'] = text, ['text active'] = text,
+    }})
     local res = Nui:button((...))
     Nui:stylePop()
     return res

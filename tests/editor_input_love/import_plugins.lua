@@ -97,7 +97,8 @@ return function()
     nativefs.getInfo = function(path) return saved[path] end
     nativefs.write = function(path,data) saved[path]=data; return true end
     menu.flushed = function(_,_,path) selected = path end
-    picker:open('chart')
+    picker:open()
+    assert(picker.formats.mp3 and picker.formats.ogg and picker.formats.wav and picker.formats.d3)
     assert(picker.formats.t3pkg and picker.formats.t3proj and picker.formats.mc and picker.formats.mcz)
     assert(saved[dir..'native.json']=='keep' and saved[dir..'native_.json']==nativeJson)
     assert(selected==dir..'native_.json', '未选中新导入的谱面')

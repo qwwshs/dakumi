@@ -25,7 +25,7 @@ function noteOptions:Nui()
     local panel = draw.hex(draw.colors.panel)
     Nui:stylePush({
         window={background=panel, ['fixed background']=panel, padding={x=10,y=6}, spacing={x=0,y=0}},
-        checkbox={border=1,['border color']=settings.theme=='light' and '#8995AB' or '#536079'},
+        checkbox={border=1,['border color']=draw.hex(draw.colors.dim)},
     })
     Nui:layoutSpacePush(ly.optionsX, ly.fieldY, ly.optionW, ly.fieldH)
     self.open = Nui:comboboxBegin(title, nil, ly.optionW, ly.fieldH * #self.controls + 18)
