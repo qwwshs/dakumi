@@ -86,4 +86,4 @@ for mode, p in pairs(nuklear) do
         cover=dark and '#202020' or '#D9DDE2',
     }
 end
-return {workspace=workspace, nuklear=nuklear, tabs=tabs}
+return {radius=0, border=0, shadow=0, workspace=workspace, nuklear=nuklear, tabs=tabs}

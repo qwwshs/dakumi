@@ -1,4 +1,5 @@
 -- 工作区绘图工具。曲库与全屏预览共用按钮，编辑工具栏沿用 Nuklear。
+local button = require 'src.ui.button'
 local pointer = require('src.ui.context').new()
 local ui = {pointer=pointer}
 local input = require 'src.utils.input'
@@ -121,39 +122,8 @@ function ui.button(x, y, w, h, icon, label, action, style, hint)
 end
 
 function ui.control(x, y, w, h, icon, label, style, hot, down, disabled)
-    local bg = down and c.controlDown or hot and c.hover or c.control
-    local fg = c.text
-    if disabled then
-        bg, fg = c.subtle, c.dim
-    elseif style == 'primary' then
-        bg = down and c.primaryDown or hot and c.primaryHover or c.primary
-        fg = c.ink
-    elseif style == 'danger' then
-        bg, fg = down and c.dangerDown or hot and c.danger or nil, c.red
-    elseif style == 'ghost' then
-        if not hot and not down then bg = nil end
-        fg = c.accent
-    elseif style == 'selected' then
-        bg = down and c.selectedDown or hot and c.selectedHover or c.selected
-        fg = c.onSelected
-    end
-    if c.style == 'github' and style ~= 'ghost' then
-        if style == 'danger' and not disabled then
-            if hot or down then fg = c.ink else bg = c.control end
-        end
-        local border = hot and c.dim or c.edge
-        if style == 'primary' and not disabled then border = c.primaryHover end
-        ui.box(border,x,y,w,h,6)
-        ui.box(bg,x+1,y+1,w-2,h-2,5)
-    elseif c.style == 'brutalist' and style ~= 'ghost' then
-        local offset = down and 2 or 0
-        if not down and not disabled then ui.box(c.text,x+3,y+3,w-3,h-3) end
-        x,y,w,h = x+offset,y+offset,w-3,h-3
-        ui.box(disabled and c.dim or style == 'danger' and c.red or c.text,x,y,w,h)
-        ui.box(bg or c.control,x+2,y+2,w-4,h-4)
-    elseif bg then
-        ui.box(bg, x, y, w, h, math.min(w, h) / 2)
-    end
+    local fg
+    x,y,w,h,fg = button(ui,x,y,w,h,style,hot,down,disabled)
     local center = x + w / 2
     if icon then
         ui.icon(icon, center - (label and (FONT.body:getWidth(label) + 8) / 2 or 0), y + h / 2, fg, 18)

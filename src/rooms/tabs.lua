@@ -55,7 +55,7 @@ local tabColors = {
     },
 }
 
-local function currentTabColors()
+local function resolveTabColors()
     local mode = settings.theme == 'light' and 'light' or 'dark'
     local c, hex = draw.colors, draw.hex
     if c.style == 'dakumi' then return ThemeService:tabColors(mode, require('config.colors.dakumi').tabs[mode]) end
@@ -68,6 +68,15 @@ local function currentTabColors()
         laneOn={hex(c.selected), hex(c.selectedHover), hex(c.selectedDown)},
         laneOff=controls, plus=controls,
     })
+end
+
+-- 每次切换或重载主题时只合并一次用户覆盖。
+local cachedTabs, cachedRevision
+local function currentTabColors()
+    if cachedRevision ~= draw.colors.revision then
+        cachedTabs, cachedRevision = resolveTabColors(), draw.colors.revision
+    end
+    return cachedTabs
 end
 
 local function clamp(v, lo, hi)
