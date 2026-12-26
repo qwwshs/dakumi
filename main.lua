@@ -141,6 +141,7 @@ end
 
 setUiTheme(settings.theme)
 
+local controls = require('src.ui.context').new()
 local appliedStyle
 room:load("start")
 
@@ -200,6 +201,7 @@ function love.update(dt)
     end
     AudioService:update(dt)
     BpmMeasureService:update()
+    controls:begin(room.__type)
     room("update", dt)
 end
 
@@ -212,7 +214,7 @@ end
 
 -- 原生输入统一经过路由，主入口不再判断具体编辑控件。
 local InputRouter = require('src.services.inputRouter')
-local inputRouter = InputRouter.new({ui = Nui, root = app.root, capture = KeyCapture,
+local inputRouter = InputRouter.new({controls = controls, ui = Nui, root = app.root, capture = KeyCapture,
     keyboard = app.keyboard, uiKeyboard = app.uiKeyboard, mouse = app.mouse, window = app.window, report = log})
 for _, method in ipairs({'keypressed', 'keyreleased', 'wheelmoved', 'mousepressed',
     'mousereleased', 'mousemoved', 'textinput', 'focus'}) do
