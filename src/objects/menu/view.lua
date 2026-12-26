@@ -21,17 +21,23 @@ local function import()
     require('src.objects.menu.picker'):open()
 end
 
+local layoutUI=require 'src.ui.layout'
+local row,headerWidth
 local function header()
+    if headerWidth~=WINDOW.w then
+        headerWidth=WINDOW.w
+        row=layoutUI.row(0,headerWidth,0,{-1,117,5,111,17,1,19,150,12,158,26})
+    end
     ui.box(c.bar, 0, 0, WINDOW.w, layout.header)
     ui.brand(25, 36)
     ui.box(c.edge, 170, 19, 1, 34)
     ui.icon('grid', 206, 36, c.accent, 18)
     ui.text(tr('library'), 228, 36, c.text, FONT.label)
-    ui.button(984, 16, 117, 40, 'book', tr('docs'), function() love.system.openURL(PATH.web.dakumi) end, 'ghost')
-    ui.button(1106, 16, 111, 40, 'github', 'GitHub', function() love.system.openURL(PATH.web.github) end, 'ghost')
-    ui.box(c.edge, 1234, 22, 1, 28)
-    ui.button(1254, 16, 150, 40, 'folder', tr('open library'), actions.fileTool[5].func)
-    ui.button(1416, 16, 158, 40, 'import', tr('import'), import, 'primary')
+    ui.button(row[2].x, 16, row[2].w, 40, 'book', tr('docs'), function() love.system.openURL(PATH.web.dakumi) end, 'ghost')
+    ui.button(row[4].x, 16, row[4].w, 40, 'github', 'GitHub', function() love.system.openURL(PATH.web.github) end, 'ghost')
+    ui.box(c.edge, row[6].x, 22, 1, 28)
+    ui.button(row[8].x, 16, row[8].w, 40, 'folder', tr('open library'), actions.fileTool[5].func)
+    ui.button(row[10].x, 16, row[10].w, 40, 'import', tr('import'), import, 'primary')
     ui.box(c.edge, 0, layout.header-1, WINDOW.w, 1)
 end
 

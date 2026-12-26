@@ -1,13 +1,19 @@
+local layout = require 'src.ui.layout'
+local width = 1220
+-- 歌名占据剩余空间，按钮命中与绘制共用逻辑坐标。
+local row=layout.row(0,width,0,{154,90,14,-1,12,42,8,54,18,135,78,21,96,84,100,10,116,18})
+local bands=layout.column(0,100,0,{56,-1})
 return {
-    x = 0, y = 32, w = 1220, h = 100,
-    transportH = 56, buttonY = 10, buttonH = 36,
+    x = 0, y = 32, w = width, h = 100,
+    title=row[4], time=row[10], duration=row[11], beat=row[13], bpm=row[14],
+    transportH = bands[1].h, buttonY = 10, buttonH = 36,
     actions = {
-        {'library', 154, 90, 'back', 'library'},
-        {'restart', 440, 42, 'start'},
-        {'play pause', 490, 54, 'play', nil, 'primary'},
-        {'save', 976, 100, 'save', 'save'},
-        {'preview', 1086, 116, 'screen', 'preview'},
+        {'library', row[2].x, row[2].w, 'back', 'library'},
+        {'restart', row[6].x, row[6].w, 'start'},
+        {'play pause', row[8].x, row[8].w, 'play', nil, 'primary'},
+        {'save', row[15].x, row[15].w, 'save', 'save'},
+        {'preview', row[17].x, row[17].w, 'screen', 'preview'},
     },
-    fieldY = 61, fieldH = 32, fieldW = 148, labelW = 43, stepW = 24, valueW = 46,
+    fieldY = bands[2].y+5, fieldH = 32, fieldW = 148, labelW = 43, stepW = 24, valueW = 46,
     optionsX = 756, optionW = 314, effectX = 1082, effectW = 120,
 }
