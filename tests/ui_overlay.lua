@@ -2,6 +2,10 @@ local layout=require 'src.ui.layout'
 local ctx=require 'src.ui.controls'
 local overlay=require 'src.ui.overlay'
 WINDOW={w=300,h=240}
+local cells=layout.row(10,400,10,{100,-1,80})
+assert(cells[2].w==200 and cells[3].x==330)
+assert(layout.column(0,90,0,{30,-1})[2].h==60)
+assert(layout.visible(42,7,12)==1 and layout.visible(1,99,12,25)==14)
 local top=layout.popup({x=260,y=10,h=32},150,120,300,240)
 assert(top.y==42 and top.x==150 and not top.up)
 local bottom=layout.popup({x=40,y=200,h=32},150,120,300,240)
