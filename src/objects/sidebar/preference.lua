@@ -1,3 +1,4 @@
+local selectBox = require 'src.ui.select'
 -- 谱面信息中的偏好字段。由上层统一保存，保持一次撤销。
 local ChartService = require("src.services.chartService")
 local Gpreference = group:new('preference')
@@ -21,9 +22,9 @@ function Gpreference:Nui()
     ui:edit('field',self.event_scale_v)
 
     Nui:label(i18n:get('jump_mode'))
-    Nui:combobox(self.jumpMode,{i18n:get('jump_mode_current'),i18n:get('jump_mode_cumulative')})
+    selectBox.value(self.jumpMode,{i18n:get('jump_mode_current'),i18n:get('jump_mode_cumulative')})
     Nui:label(i18n:get('jump_unit'))
-    Nui:combobox(self.jumpUnit,{i18n:get('jump_unit_beat'),i18n:get('jump_unit_ms')})
+    selectBox.value(self.jumpUnit,{i18n:get('jump_unit_beat'),i18n:get('jump_unit_ms')})
 end
 
 function Gpreference:apply()

@@ -4,7 +4,8 @@ local clipboard = require 'src.utils.clipboard'
 local Chart = require 'src.services.chartService'
 local Coord = require 'src.services.coordinateService'
 local draw = require 'src.objects.workspace'
-local colors = draw.colors
+local controls = require 'src.ui.controls'
+local overlay = require 'src.ui.overlay'
 local shortcuts = {open=false}
 local width, padding, gap = 302, 7, 9
 
@@ -68,10 +69,23 @@ function shortcuts:show(x, y)
     -- 尽量避开落点和检查器，靠近右侧边缘时在鼠标左边展开。
     self.x = x+width+padding <= play.layout.w and x+padding or x-width-padding
     self.y = math.max(padding, math.min(y, WINDOW.h-self.h-padding))
-    self.open = true
+    overlay.show({
+        id=self, fixed={x=self.x,y=self.y,w=width,h=self.h},items=self.rows,row=self.rowHeight,
+        label=function(i)
+            local action=self.rows[i].action
+            return i18n:get(action=='clearSelection' and action or 'keybind.action.'..action),draw.key(action)
+        end,
+        choose=function(i)
+            self:perform(self.rows[i].action)
+            if room.__type=='edit' then play:updateTracks() end
+        end,
+        onClose=function() self.open=false end,
+    })
+    self.open=true
 end
 
 function shortcuts:close()
+    if controls.popup and controls.popup.id==self then controls:close() end
     self.open = false
 end
 
@@ -115,47 +129,7 @@ function shortcuts:perform(action)
 end
 
 function shortcuts:update()
-    if not self.open then return end
-    -- 整行共用一个按钮，右侧按当前用户配置对齐显示快捷键。
-    local chosen
-    Nui:stylePush({
-        window={padding={x=padding,y=padding},spacing={x=0,y=0},background='#00000000',
-            ['fixed background']=draw.hex(colors.panel),['border color']=draw.hex(colors.edge)},
-        button={normal='#00000000',hover=draw.hex(colors.hover),active=draw.hex(colors.selected),border=0},
-    })
-    Nui:windowSetBounds('edit-shortcuts', self.x,self.y,width,self.h)
-    local visible = Nui:windowBegin('edit-shortcuts', self.x,self.y,width,self.h,'border')
-    if visible then
-        Nui:windowSetFocus('edit-shortcuts')
-        local w, rowHeight = width-2*padding-2, self.rowHeight
-        Nui:layoutSpaceBegin('static',self.h-2*padding-2,#self.rows*3)
-        for _, row in ipairs(self.rows) do
-            local top = row.top
-            if row.divider then
-                local left, y = Nui:layoutSpaceToScreen(8,top-5)
-                local edge = draw.hex(colors.edge)
-                Nui:rectMultiColor(left,y,w-16,1,edge,edge,edge,edge)
-            end
-            Nui:layoutSpacePush(0,top,w,rowHeight)
-            if Nui:button('') then chosen = row.action end
-            if Nui:widgetIsHovered() then mouse.cursor = 'hand' end
-            local binding = draw.key(row.action)
-            local keyW = math.min(132, FONT.normal:getWidth(binding)+6)
-            Nui:layoutSpacePush(9,top,w-keyW-22,rowHeight)
-            Nui:label(draw.fit(FONT.normal,i18n:get(row.action=='clearSelection' and row.action or 'keybind.action.'..row.action),w-keyW-26))
-            Nui:layoutSpacePush(w-keyW-9,top,keyW,rowHeight)
-            Nui:label(draw.fit(FONT.normal,binding,keyW-4),'right',draw.hex(colors.muted))
-        end
-        Nui:layoutSpaceEnd()
-    end
-    Nui:windowEnd()
-    Nui:stylePop()
-    if chosen then
-        Nui:windowClose('edit-shortcuts')
-        self:perform(chosen)
-        -- 菜单在编辑区更新后才处理点击，新轨道上的首个音符也需要本帧的位置。
-        play:updateTracks()
-    end
+    if self.open and controls.popup and controls.popup.id==self then controls.popup.seen=true end
 end
 
 return shortcuts

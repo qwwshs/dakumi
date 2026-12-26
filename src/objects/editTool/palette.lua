@@ -109,25 +109,20 @@ function palette:filterMenu()
         or count <= 2 and table.concat(selected,' + ') or i18n:get('box types')..'  '..count..' / '..#types
     local x = left + width * #items + 6
     local w = 212
-    local panel = draw.hex(c.panel)
-    Nui:stylePush({
-        window={background=panel,['fixed background']=panel,padding={x=10,y=6},spacing={x=0,y=0}},
-        checkbox={border=1,['border color']=draw.hex(c.muted)},
-    })
+    local options={i18n:get('box all')}
+    for _,kind in ipairs(types) do options[#options+1]=labels[kind] or i18n:get('event groups') end
     Nui:layoutSpacePush(x,2,w,height-4)
-    self.filterOpen = Nui:comboboxBegin(title,nil,w,30*(#types+1)+20)
-    if self.filterOpen then
-        Nui:layoutRow('dynamic',30,1)
-        local all = Nui:checkbox(i18n:get('box all'),count == #types)
-        if all ~= (count == #types) then
-            for _, kind in ipairs(types) do filter[kind] = all end
+    self.filterOpen=require('src.ui.select').field(self,title,options,function(i)
+        if i==1 then return count==#types end
+        return filter[types[i-1]]
+    end,function(i)
+        if i==1 then
+            for _,kind in ipairs(types) do filter[kind]=count~=#types end
+        else
+            local kind=types[i-1]
+            filter[kind]=not filter[kind]
         end
-        for _, kind in ipairs(types) do
-            filter[kind] = Nui:checkbox(labels[kind] or i18n:get('event groups'),filter[kind])
-        end
-        Nui:comboboxEnd()
-    end
-    Nui:stylePop()
+    end,true)
 end
 
 return palette

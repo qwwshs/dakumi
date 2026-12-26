@@ -7,6 +7,7 @@ local c = draw.colors
 local ly = require 'config.layouts.editTool'
 local toolbar = {}
 local controls = require 'src.ui.controls'
+local overlay = require 'src.ui.overlay'
 local palette = require 'src.objects.editTool.palette'
 local fields = {'denom', 'scale', 'track', 'fence', 'speed'}
 local hidden = '#00000000'
@@ -127,7 +128,9 @@ function toolbar.menuInput(tool, method, x, y, button)
     end
     if button == 1 and y >= 0 and y < ly.y and x >= 0 and x < #menus*menuWidth then
         local index = math.floor(x/menuWidth)+1
-        if tool.menuOpen == index then tool.menuOpen = nil else tool.menuOpen = index end
+        local same=tool.menuOpen==index
+        controls:close()
+        tool.menuOpen=not same and index or nil
         return true
     end
     if tool.menuOpen then
@@ -157,42 +160,34 @@ local function menuBar(tool)
     palette:filterMenu()
     Nui:layoutSpaceEnd()
     Nui:menubarEnd()
-    -- 外部点击和 Esc 也要在帧内结束弹窗，释放宿主窗口的输入。
-    local index = tool.menuOpen or tool.popupIndex
-    local group = menus[index]
-    tool.popupIndex = tool.menuOpen
-    if not group then return end
-    local chosen
-    local panel = draw.hex(c.panel)
-    Nui:stylePush({window={background=panel,['fixed background']=panel,padding={x=8,y=0},spacing={x=0,y=0}}})
-    if Nui:popupBegin('static','toolbar-menu',(index-1)*menuWidth,0,popupWidth,(#group-1)*itemHeight+8,'border') then
-        Nui:layoutRow('dynamic',itemHeight,1)
-        for i=2,#group do
-            local id = group[i]
-            local label = id == 'GitHub' and id or i18n:get((commands[id] or targeted[id]) and 'keybind.action.'..id or id)
-            if id == 'fastScroll' then
-                label = (editState.fastScroll and '[x]  ' or '[ ]  ') .. label
-            elseif id == 'directEventEditing' then
-                label = (editState.demoCaptured and '[x]  ' or '[ ]  ') .. label .. '    ' .. draw.key(id)
-            end
-            local x,y,w,h = Nui:widgetBounds()
-            if draw.inside(x,y,w,h) then
-                mouse.cursor = 'hand'
-                local hover = draw.hex(c.hover)
-                Nui:rectMultiColor(x,y,w,h,hover,hover,hover,hover)
-            end
-            local needsSelection = targeted[id] or id=='copy' or id=='cut' or id=='deleteSelect' or id=='deleteAllSelect' or id=='clearSelection'
-            if needsSelection and not hasSelection() then
-                Nui:label(label,'left',draw.hex(c.dim))
-            elseif Nui:menuItem(label) then chosen = id end
-        end
-        if chosen or not tool.menuOpen then
-            Nui:popupClose()
-            tool.popupIndex = nil
-        end
-        Nui:popupEnd()
+    local index=tool.menuOpen
+    if index and controls.popup and controls.popup.id==tool then
+        controls.popup.seen=true
+    elseif index then
+        local items={unpack(menus[index],2)}
+        overlay.show({
+            id=tool, items=items, menu=#menus*menuWidth, row=itemHeight, width=popupWidth,
+            anchor={x=(index-1)*menuWidth,y=0,w=menuWidth,h=ly.y},
+            label=function(i)
+                local id=items[i]
+                local label=id=='GitHub' and id or i18n:get((commands[id] or targeted[id]) and 'keybind.action.'..id or id)
+                if id=='fastScroll' then return (editState.fastScroll and '[x]  ' or '[ ]  ')..label end
+                if id=='directEventEditing' then
+                    return (editState.demoCaptured and '[x]  ' or '[ ]  ')..label,draw.key(id)
+                end
+                return label
+            end,
+            disabled=function(i)
+                local id=items[i]
+                return (targeted[id] or id=='copy' or id=='cut' or id=='deleteSelect'
+                    or id=='deleteAllSelect' or id=='clearSelection') and not hasSelection()
+            end,
+            choose=function(i) tool.chosen=items[i] end,
+            onClose=function() tool.menuOpen=nil end,
+        })
     end
-    Nui:stylePop()
+    local chosen=tool.chosen
+    tool.chosen=nil
     if not chosen then return end
     tool.menuOpen = nil
     if actions[chosen] then actions[chosen](tool)
