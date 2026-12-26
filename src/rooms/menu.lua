@@ -137,7 +137,7 @@ end
 
 function menu:load()
     list.focused = false
-    uiView.pressed, uiView.modal = nil, false
+    uiView.pointer.pressed, uiView.modal = nil, false
     love.window.setTitle('Dakumi editor')
     self('load')
     self:flushed()
@@ -183,9 +183,9 @@ end
 
 function menu:update(dt)
     if uiView.modal then picker:update() end
-    local pressed = uiView.pressed
+    local pressed = uiView.pointer.pressed
     if pressed and pressed.drag then pressed.drag(mouse.x, mouse.y) end
-    if not mouse.down then uiView.pressed = nil end
+    if not mouse.down then uiView.pointer.pressed = nil end
     self('update',dt)
 end
 

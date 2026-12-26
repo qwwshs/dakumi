@@ -6,6 +6,7 @@ local draw = require 'src.objects.workspace'
 local c = draw.colors
 local ly = require 'config.layouts.editTool'
 local toolbar = {}
+local controls = require 'src.ui.controls'
 local palette = require 'src.objects.editTool.palette'
 local fields = {'denom', 'scale', 'track', 'fence', 'speed'}
 local hidden = '#00000000'
@@ -136,12 +137,6 @@ function toolbar.menuInput(tool, method, x, y, button)
         tool.menuOpen = nil
         return true
     end
-    -- 同帧按下和松开时，逐帧查询透明按钮会漏掉点击。与工具选择共用场景路由。
-    local action = button == 1 and actionAt(tool, x, y)
-    if action then
-        actions[action[1]](tool)
-        return true
-    end
 end
 
 local function menuBar(tool)
@@ -219,6 +214,12 @@ function toolbar.update(tool)
     local opened = Nui:windowBegin('editTool', ly.x, 0, ly.w, ly.y+ly.h)
     if opened then
         menuBar(tool)
+        if not tool.menuOpen and not palette.filterOpen and not tool:getObject('noteOptions').open then
+            for _, action in ipairs(ly.actions) do
+                local id,x,w=unpack(action)
+                controls:add(id,x,ly.y+ly.buttonY,w,ly.buttonH,controls.layer.toolbar,function() actions[id](tool) end)
+            end
+        end
         if actionAt(tool, mouse.x, mouse.y) then mouse.cursor = 'hand' end
         Nui:layoutSpaceBegin('static', ly.h, #fields * 3 + 2)
         denom:Nui(field)
@@ -272,7 +273,7 @@ function toolbar.draw()
         if id == 'play pause' and Audio:isPlaying() then icon = 'pause' end
         local hot = action == hovered
         draw.control(x, ly.buttonY, w, ly.buttonH, icon, label and i18n:get(label),
-            style, hot, hot and mouse.down)
+            style, hot, hot and controls.pressed and controls.pressed.id==id)
     end
     local position = Audio:getCurrentBeat()
     draw.text(draw.time(Audio:getCurrentTime(), true), 562, 28, c.accent, FONT.title, 132)

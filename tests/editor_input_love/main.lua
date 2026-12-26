@@ -109,12 +109,19 @@ function love.update(dt)
     Nui:frameBegin()
     gameUpdate(0.016)
     Nui:frameEnd()
-    if frame == -3 then
+    if frame == -4 then
+        AudioService:pause()
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+        point(700,70)
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+        assert(not AudioService:isPlaying(), 'dragging out should cancel playback')
+    elseif frame == -3 then
         AudioService:pause()
         pointTool('play pause')
         love.mousepressed(mouse.x,mouse.y,1,false,1)
     elseif frame == -2 then
-        assert(AudioService:isPlaying(), 'toolbar did not start on press')
+        assert(not AudioService:isPlaying(), 'toolbar triggered before release')
         love.mousereleased(mouse.x,mouse.y,1,false,1)
     elseif frame == -1 then
         assert(AudioService:isPlaying(), 'release toggled playback twice')

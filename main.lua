@@ -141,7 +141,7 @@ end
 
 setUiTheme(settings.theme)
 
-local controls = require('src.ui.context').new()
+local controls = require 'src.ui.controls'
 local appliedStyle
 room:load("start")
 
@@ -219,7 +219,10 @@ local inputRouter = InputRouter.new({controls = controls, ui = Nui, root = app.r
 for _, method in ipairs({'keypressed', 'keyreleased', 'wheelmoved', 'mousepressed',
     'mousereleased', 'mousemoved', 'textinput', 'focus'}) do
     local event = method
-    love[event] = function(...) return inputRouter:dispatch(event, ...) end
+    love[event] = function(...)
+        if event=='focus' and not (...) then require('src.objects.workspace').pointer:cancel() end
+        return inputRouter:dispatch(event, ...)
+    end
 end
 
 function love.quit()
