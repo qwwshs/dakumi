@@ -1,57 +1,15 @@
--- 只调整工作区的内置音符。演示模式、替换过的贴图和九宫格沿用素材本身。
+-- 事件专用的颜色与曲线。自定义 Hold 贴图和九宫格优先。
 local NoteSkin = require 'src.services.noteSkin'
 local draw = require 'src.objects.workspace'
 local base, skin = {}, {}
 
 function skin.capture(images)
-    for _, kind in ipairs({'note','wipe','hold_head','hold_body','hold_tail'}) do
-        base[images[kind]], base[images[kind..'2']] = true, true
+    for _, kind in ipairs({'hold_head','hold_body','hold_tail'}) do
+        base[images[kind]] = true
     end
 end
 
-local function note(kind, x, y, w, h)
-    if w < 0 then x, w = x+w, -w end
-    if w < 1 or h <= 0 then return end
-    local color = play.colors[kind] or play.colors.hold
-    local pad = math.min(4, w*0.08)
-    x, w = x+pad, w-pad*2
-    local g = love.graphics
-    if kind == 'hold_body' then
-        g.setColor(color[1],color[2],color[3],0.28)
-        g.rectangle('fill',x,y,w,h)
-        g.setColor(color[1],color[2],color[3],0.64)
-        g.rectangle('fill',x,y,2,h)
-        g.rectangle('fill',x+w-2,y,2,h)
-        return
-    end
-    local cap = math.min(h, math.max(6, math.floor(h*0.23)))
-    local top = kind == 'hold_tail' and y or y+h-cap
-    if kind == 'hold_tail' or kind == 'hold_head' then
-        g.setColor(color[1],color[2],color[3],0.28)
-        g.rectangle('fill', x,y,w,h)
-    end
-    draw.box(color, x, top, w, cap, math.min(3,w/2))
-    g.setColor(1,1,1,0.5)
-    g.rectangle('fill', x+pad, top+1, w-pad*2, 1)
-    if kind == 'wipe' and w > 16 then
-        local cx, cy = x+w/2, top+cap/2
-        g.setColor(0.27,0.18,0,0.75)
-        local oldWidth = g.getLineWidth()
-        g.setLineWidth(2)
-        g.line(cx-5,cy+2, cx,cy-2, cx+5,cy+2)
-        g.setLineWidth(oldWidth)
-    end
-end
-
-function skin.draw(kind, image, x, y, w, h, angle)
-    local renderer = not demo.open and base[image] and note or nil
-    if not renderer then return NoteSkin.draw(kind, image, x, y, w, h, angle) end
-    local r,g,b,a = love.graphics.getColor()
-    NoteSkin.draw(kind, image, x, y, w, h, angle, renderer)
-    love.graphics.setColor(r,g,b,a)
-end
-
-local function eventPart(kind, x, y, w, h, color)
+local function eventPart(_, x, y, w, h, color)
     if h <= 0 then return end
     love.graphics.setColor(color[1],color[2],color[3],0.20)
     love.graphics.rectangle('fill', x+3, y, w-6, h)

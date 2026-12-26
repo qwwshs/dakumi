@@ -4,7 +4,7 @@ local NineSlice = require('src.utils.nineSlice')
 
 local NoteSkin = {}
 
--- 内置音符可以传入工作区绘制函数，外部皮肤的九宫格配置优先。
+-- 编辑区事件可传入曲线底色绘制函数，外部皮肤的九宫格配置优先。
 function NoteSkin.draw(kind, image, x, y, width, height, angle, render, style)
     local slice = ThemeService:slice(kind)
     if render and not slice then return render(kind, x, y, width, height, style) end

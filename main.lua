@@ -170,7 +170,6 @@ end
 
 function love.update(dt)
     mouse.cursor = ''
-    cursor:pop()
     timer.update(dt)
     elapsed_time = elapsed_time + dt
 
@@ -207,7 +206,7 @@ function love.draw()
     room("draw")
     messageBox:draw()
     Nui:draw()
-    if mouse.cursor ~= '' then cursor:set(mouse.cursor) end
+    cursor:apply(mouse.cursor)
 end
 
 -- 原生输入统一经过路由，主入口不再判断具体编辑控件。

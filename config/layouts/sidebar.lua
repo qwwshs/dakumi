@@ -1,9 +1,11 @@
+local top = require('config.layouts.editTool').y
 return {
     x = 1220,
-    y = 0,
+    y = top,
     w = 400-20,
-    h = 900,
+    h = 900 - top,
     headerH = 56,
+    rowGap = 6,
     cols = 1,
     uiH = 38,
     links = {button = 36, gap = 8, padding = 6, margin = 10},
@@ -40,8 +42,8 @@ return {
         cols = 2,
         uiH = 24,
         bpmList = {
-            cols = 6,
-            uiH = 24,
+            cols = {0.09,0.23,0.16,0.15,0.15,0.22},
+            uiH = 26,
         }
     },
     event = {

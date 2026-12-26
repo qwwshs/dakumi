@@ -1,13 +1,13 @@
 local AudioService = require('src.services.audioService')
 --轨道渲染
 local ChartService = require("src.services.chartService")
-local NoteSkin = require 'src.objects.play.editorSkin'
+local NoteSkin = require("src.services.noteSkin")
 local draw = require 'src.objects.workspace'
+local grid = require 'src.objects.play.denomPlay'
 local EffectService = require('src.services.effectService')
 local ThemeService = require("src.services.themeService")
 local demoPlay = object:new("demoPlay")
 local layout = require 'config.layouts.play'.demo
-NoteSkin.capture(isImage)
 local trackZindex = {} --轨道层级
 demoPlay.sw = 1
 demoPlay.sh = 1
@@ -27,6 +27,7 @@ local skinNames = {
     ['holdBody.png'] = {'holdBody', 'hold_body'},
     ['holdTail.png'] = {'holdTail', 'hold_tail'},
 }
+require('src.objects.play.editorSkin').capture(isImage)
 local ui_tab = nativefs.getDirectoryItems(PATH.usersPath.ui) --得到文件夹下的所有文件
 if ui_tab and #ui_tab > 0 then
     nativefs.mount(PATH.base)
@@ -82,19 +83,21 @@ function demoPlay:draw()
     for id in pairs(all_track_pos) do all_track[#all_track + 1] = id end
     table.sort(all_track)
 
+    local showGrid = not demo.open and tabs:isSingle()
+    local previewTop = showGrid and tabs:previewTop()
     if next(all_track_pos) == nil then --没有轨道
+        if showGrid then grid:drawLines(layout.x, layout.w, 0.72, previewTop) end
         return
     end
 
     if demo.open then love.graphics.setShader(to3d_shader) end
-    love.graphics.push()
+    love.graphics.push('all')
+    if showGrid then draw.clip(layout.x, previewTop, layout.w, WINDOW.h-previewTop) end
     love.graphics.translate(ex, ey)
-
-
 
     for i = 1, #all_track do                                      --轨道底板绘制
         local effect = play:get_effect(all_track[i])
-        love.graphics.setColor(0, 0, 0, (demo.open and 0.5 or 0.17) * effect.track_alpha / 100)
+        love.graphics.setColor(0, 0, 0, 0.5 * effect.track_alpha / 100)
         local x, w = all_track_pos[all_track[i]].track_x, all_track_pos[all_track[i]].track_w
         x = x * sw
         w = w * sw
@@ -106,47 +109,47 @@ function demoPlay:draw()
     for i = 1, #all_track do --轨道侧线绘制
         local effect = play:get_effect(all_track[i])
         local track_w0thenShow = ChartService:getTrackField(all_track[i], 'w0thenShow')
-        local track_name = ChartService:getTrackField(all_track[i], 'name')
 
         local x, w = all_track_pos[all_track[i]].track_x, all_track_pos[all_track[i]].track_w
         x = x * sw
         w = w * sw
         if track.track == all_track[i] and (not demo.open) then      --选择到的底板
-            love.graphics.setColor(play.colors.selectedLane)
-            love.graphics.rectangle("fill", x, 0, w, judgePos)
+            love.graphics.setColor(play.colors.white_dim)
+            love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
         end
         if w ~= 0 then
-            if demo.open then love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)
-            else love.graphics.setColor(play.colors.lane) end
-            love.graphics.rectangle("line", x, 0, w, demo.open and WINDOW.h or judgePos)
+            love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)  --侧线
+            love.graphics.rectangle("line", x, 0, w, WINDOW.h)
         elseif w == 0 and track_w0thenShow == 1 then
-            if demo.open then love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)
-            else love.graphics.setColor(play.colors.lane) end
+            love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)  --侧线
             love.graphics.rectangle("line", x, 0, 0.01, WINDOW.h)
-        end
-        if not demo.open and w > 12 and tabs:isSingle() then
-            local str = tostring(all_track[i])
-            if track_name and track_name ~= '' then str = str..'  '..track_name end
-            local active = track.track == all_track[i]
-            if active then draw.box(play.colors.selectedLane, x, judgePos+3, w, 31) end
-            draw.text(str, x, judgePos+18, active and play.colors.judge or {0.65,0.7,0.8},
-                FONT.normal, w, 'center')
         end
     end
 
     --游玩区域侧线
+    love.graphics.setColor(play.colors.white_half)
     local x_offset = ChartService:getPreferenceField('x_offset')
     local event_scale = ChartService:getPreferenceField('event_scale')
-    if demo.open then
-        for _, side in ipairs({0,1}) do
-            local x,w = fTrack:to_play_track(-x_offset + side*event_scale, 0.002*event_scale)
-            love.graphics.setColor(play.colors.white_half)
-            love.graphics.rectangle("fill", x*sw, 0, w*sw, WINDOW.h)
-            x,w = fTrack:to_play_track(-x_offset + (side*1.02-0.01)*event_scale, 0.005*event_scale)
-            love.graphics.setColor(play.colors.white)
-            love.graphics.rectangle("fill", x*sw, 0, w*sw, WINDOW.h)
-        end
-    end
+    local x, w = fTrack:to_play_track(-x_offset, 0.002 * event_scale)
+    x = x * sw
+    w = w * sw
+    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
+    x, w = fTrack:to_play_track(-x_offset + event_scale, 0.002 * event_scale)
+    x = x * sw
+    w = w * sw
+    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
+
+    love.graphics.setColor(play.colors.white) --游玩区域侧线(外侧)
+    x, w = fTrack:to_play_track(-x_offset - 0.01 * event_scale, 0.005 * event_scale)
+    x = x * sw
+    w = w * sw
+    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
+    x, w = fTrack:to_play_track(-x_offset + 1.01 * event_scale, 0.005 * event_scale)
+    x = x * sw
+    w = w * sw
+    love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
+
+    if showGrid then grid:drawLines(layout.x, layout.w, 0.72, previewTop) end
 
     trackZindex = {} --清空轨道层级
     local temptab = {}
@@ -267,21 +270,17 @@ function demoPlay:draw()
     local start_x = fTrack:to_play_track(-x_offset, 0) * sw
     local end_x = fTrack:to_play_track(-x_offset + event_scale, 0) * sw
 
-    if not demo.open then
-        draw.box(ThemeService:judgeColor(settings.theme,'inner') or play.colors.judge,
-            start_x, judgePos-1, end_x-start_x, 3)
-        love.graphics.pop()
-        return
+    if demo.open then
+        -- 演示模式保留原进度条，编辑区使用左侧波形。
+        local duration = AudioService:getDuration()
+        local progress = duration > 0 and AudioService:getCurrentTime()/duration or 0
+        local progress_bar = fTrack:to_play_track(-x_offset + event_scale * 0.2, 0) * sw
+        local middle = (start_x + end_x) / 2
+        love.graphics.setColor(play.colors.white)
+        love.graphics.rectangle("fill", middle-progress_bar*progress/2, judgePos+30, progress_bar*progress, 5)
+        love.graphics.rectangle("fill", middle-progress_bar/2, judgePos+29, 1, 7)
+        love.graphics.rectangle("fill", middle+progress_bar/2, judgePos+29, 1, 7)
     end
-
-    --进度条
-    local progress_bar = fTrack:to_play_track(-x_offset + event_scale * 0.2, 0) * sw
-    love.graphics.setColor(play.colors.white)
-    love.graphics.rectangle("fill", start_x + (end_x - start_x) / 2 - (progress_bar * AudioService:getCurrentTime() / AudioService:getDuration()) / 2,
-        judgePos + 30, AudioService:getCurrentTime() / AudioService:getDuration() * progress_bar, 5)
-
-    love.graphics.rectangle("fill", start_x + (end_x - start_x) / 2 - progress_bar / 2, judgePos + 29, 1, 7)
-    love.graphics.rectangle("fill", start_x + (end_x - start_x) / 2 + progress_bar / 2, judgePos + 29, 1, 7)
 
     --判定线
     love.graphics.setColor(ThemeService:judgeColor(settings.theme, 'inner') or play.colors.dcyan) --判定线内部
@@ -291,6 +290,32 @@ function demoPlay:draw()
     love.graphics.setColor(ThemeService:judgeColor(settings.theme, 'outer') or play.colors.white) --判定线外框
 
     love.graphics.rectangle("line", start_x, judgePos - 8, end_x - start_x, 16) --8是为了对其中心
+    if showGrid and judgePos+38 <= WINDOW.h then
+        -- 先给当前轨道留位。重合时只画能放下的编号，长名称在右侧信息栏查看。
+        local edge = play.layout.slider.w
+        draw.box(play.colors.labelStrip, edge, judgePos+9, layout.w-edge, play.layout.footerGap-9)
+        local occupied = {}
+        local function label(id)
+            local lane = all_track_pos[id]
+            if not lane or (lane.track_w == 0 and id ~= track.track) then return end
+            local center = (lane.track_x + lane.track_w/2)*sw
+            local value = tostring(id)
+            local name = ChartService:getTrackField(id, 'name')
+            if name and name ~= '' and FONT.normal:getWidth(value..' ('..name..')')+8 <= math.abs(lane.track_w) then
+                value = value..' ('..name..')'
+            end
+            local width = FONT.normal:getWidth(value)
+            local left, right = center-width/2, center+width/2
+            if left < edge+3 or right > layout.w-3 then return end
+            for _, range in ipairs(occupied) do
+                if right+8 > range[1] and left < range[2]+8 then return end
+            end
+            occupied[#occupied+1] = {left,right}
+            draw.text(value, left, judgePos+25, id == track.track and play.colors.cyan or play.colors.white, FONT.normal)
+        end
+        label(track.track)
+        for _, id in ipairs(all_track) do if id ~= track.track then label(id) end end
+    end
     love.graphics.pop()
     if demo.open then love.graphics.setShader() end
 end

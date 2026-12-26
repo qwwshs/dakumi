@@ -60,7 +60,7 @@ function math.roundToPrecision(x, a)
 end
 
 function math.getNearNumerator(num,denom)
-    local numerator = 1 --假设1最近
+    local numerator = 0 -- 整拍本身也参与最近分度的比较
     for i = 1, denom do --取分度 哪个近取哪个
         if math.abs(num - (math.floor(num) + i / denom)) < math.abs(num - (math.floor(num) + numerator / denom)) then
             numerator = i

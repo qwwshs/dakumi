@@ -3,7 +3,7 @@ local ChartService = require('src.services.chartService')
 noteEdit.layout = require 'config.layouts.play'
 function noteEdit:keypressed(key)
     if ChartService:isEditingEventGroup() or ChartService:isEditingEffect() then return end
-    if mouse.y < self.layout.y then
+    if not play:mouseInPlay() or mouse.x < self.layout.slider.w then
         return
     end
     local istrack = track.track

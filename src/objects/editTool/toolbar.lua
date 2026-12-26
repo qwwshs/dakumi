@@ -6,6 +6,7 @@ local draw = require 'src.objects.workspace'
 local c = draw.colors
 local ly = require 'config.layouts.editTool'
 local toolbar = {}
+local palette = require 'src.objects.editTool.palette'
 local fields = {'denom', 'scale', 'track', 'fence', 'speed'}
 local hidden = '#00000000'
 local transparent = {
@@ -46,7 +47,12 @@ local actions = {
     library = leave, save = save,
     restart = function() Audio:seek(0, {pause=true}) end,
     ['play pause'] = function() musicPlay:click() end,
-    preview = function() demo:toggle(true) end,
+    preview = function()
+        -- 工具栏的 Nuklear 控件已提交，下一帧开始前再切换活动场景。
+        timer.after(0, function()
+            if room.__type == 'edit' then demo:toggle(true) end
+        end)
+    end,
 }
 
 local function field(index, obj, key, value, step, minimum)
@@ -59,18 +65,147 @@ local function field(index, obj, key, value, step, minimum)
     if Nui:button('-') then adjust(-step) end
     Nui:layoutSpacePush(x + ly.stepW + 1, ly.fieldY, ly.valueW, ly.fieldH)
     local state = ui:edit('field', value)
-    local scrolling = state == 'active' and iskeyboard.ctrl
+    local scrolling = draw.inside(x+ly.stepW+1,ly.y+ly.fieldY,ly.valueW,ly.fieldH)
+        or (state == 'active' and iskeyboard.ctrl)
     if scrolling then mouse.cursor = 'sizens' end
     Nui:layoutSpacePush(x + ly.stepW + ly.valueW + 2, ly.fieldY, ly.stepW, ly.fieldH)
     if Nui:button('+') then adjust(step) end
     return scrolling
 end
 
+local input = require 'src.utils.input'
+local editState = require 'src.utils.editState'
+local targeted = {paste=true, flipPaste=true, pasteAll=true, flipPasteAll=true}
+local commands = {undo=true, redoing=true, directEventEditing=true, copy=true, cut=true,
+    deleteSelect=true, deleteAllSelect=true}
+local function hasSelection()
+    return #clipboard.tab.note + #clipboard.tab.event > 0
+end
+local menus = {
+    {'menu.file', 'save', 'library'},
+    {'menu.edit', 'undo', 'redoing', 'directEventEditing', 'settings',
+        'copy','cut','paste','flipPaste','deleteSelect','clearSelection','pasteAll','flipPasteAll','deleteAllSelect'},
+    {'menu.chart', 'chart info', 'track', 'event groups'},
+    {'menu.play', 'play pause', 'restart', 'preview', 'fastScroll'},
+    {'menu.help', 'docs', 'GitHub'},
+}
+
+local menuWidth, popupWidth, itemHeight = 78, 286, 34
+
+-- 标题栏优先接收点击，切换标题时直接替换同一个弹窗的内容。
+function toolbar.menuInput(tool, method, x, y, button)
+    if tool.pendingPaste and method == 'keypressed' and x ~= 'escape' then tool.pendingPaste = nil end
+    if tool.pendingPaste then
+        if method == 'keypressed' and x == 'escape' then tool.pendingPaste = nil; return true end
+        if method == 'mousepressed' then
+            local action = tool.pendingPaste
+            tool.pendingPaste = nil
+            if button == 1 and play:mouseInPlay() and x >= play.layout.slider.w and y <= settings.judge_line_y then
+                if hasSelection() then input:runAction(action, edit.keypressed, edit, '') end
+                return true
+            end
+            if button ~= 1 then return true end
+        end
+    end
+    if method == 'keypressed' and tool.menuOpen and x == 'escape' then
+        tool.menuOpen = nil
+        return true
+    end
+    if method ~= 'mousepressed' then return false end
+    if button == 1 and palette:press(x,y) then
+        tool.menuOpen = nil
+        return true
+    end
+    if button == 1 and y >= 0 and y < ly.y and x >= 0 and x < #menus*menuWidth then
+        local index = math.floor(x/menuWidth)+1
+        if tool.menuOpen == index then tool.menuOpen = nil else tool.menuOpen = index end
+        return true
+    end
+    if tool.menuOpen then
+        if button == 1 and draw.inside((tool.menuOpen-1)*menuWidth,ly.y,popupWidth,(#menus[tool.menuOpen]-1)*itemHeight+8) then
+            return false
+        end
+        tool.menuOpen = nil
+        return true
+    end
+end
+
+local function menuBar(tool)
+    Nui:menubarBegin()
+    Nui:layoutSpaceBegin('static',ly.y,#menus+1)
+    for i, group in ipairs(menus) do
+        local x = (i-1)*menuWidth
+        local hot = draw.inside(x,0,menuWidth,ly.y)
+        local active = tool.menuOpen == i
+        if hot then mouse.cursor = 'hand' end
+        if hot or active then
+            local color = draw.hex(active and c.selected or c.hover)
+            Nui:rectMultiColor(x,0,menuWidth,ly.y,color,color,color,color)
+        end
+        Nui:layoutSpacePush(x,0,menuWidth,ly.y)
+        Nui:label(i18n:get(group[1]),'centered',draw.hex(active and c.accent or c.text))
+    end
+    palette:filterMenu()
+    Nui:layoutSpaceEnd()
+    Nui:menubarEnd()
+    -- 外部点击和 Esc 也要在帧内结束弹窗，释放宿主窗口的输入。
+    local index = tool.menuOpen or tool.popupIndex
+    local group = menus[index]
+    tool.popupIndex = tool.menuOpen
+    if not group then return end
+    local chosen
+    local panel = draw.hex(c.panel)
+    Nui:stylePush({window={background=panel,['fixed background']=panel,padding={x=8,y=0},spacing={x=0,y=0}}})
+    if Nui:popupBegin('static','toolbar-menu',(index-1)*menuWidth,0,popupWidth,(#group-1)*itemHeight+8,'border') then
+        Nui:layoutRow('dynamic',itemHeight,1)
+        for i=2,#group do
+            local id = group[i]
+            local label = id == 'GitHub' and id or i18n:get((commands[id] or targeted[id]) and 'keybind.action.'..id or id)
+            if id == 'fastScroll' then
+                label = (editState.fastScroll and '[x]  ' or '[ ]  ') .. label
+            elseif id == 'directEventEditing' then
+                label = (editState.demoCaptured and '[x]  ' or '[ ]  ') .. label .. '    ' .. draw.key(id)
+            end
+            local x,y,w,h = Nui:widgetBounds()
+            if draw.inside(x,y,w,h) then
+                mouse.cursor = 'hand'
+                local hover = draw.hex(c.hover)
+                Nui:rectMultiColor(x,y,w,h,hover,hover,hover,hover)
+            end
+            local needsSelection = targeted[id] or id=='copy' or id=='cut' or id=='deleteSelect' or id=='deleteAllSelect' or id=='clearSelection'
+            if needsSelection and not hasSelection() then
+                Nui:label(label,'left',draw.hex(c.dim))
+            elseif Nui:menuItem(label) then chosen = id end
+        end
+        if chosen or not tool.menuOpen then
+            Nui:popupClose()
+            tool.popupIndex = nil
+        end
+        Nui:popupEnd()
+    end
+    Nui:stylePop()
+    if not chosen then return end
+    tool.menuOpen = nil
+    if actions[chosen] then actions[chosen](tool)
+    elseif chosen == 'docs' then love.system.openURL(PATH.web.dakumi)
+    elseif chosen == 'GitHub' then love.system.openURL(PATH.web.github)
+    elseif chosen == 'fastScroll' then editState.fastScroll = not editState.fastScroll
+    elseif chosen == 'clearSelection' then
+        clipboard:clearSelection()
+        if sidebar.displayed_content == 'events' then sidebar:to('nil') end
+    elseif targeted[chosen] then tool.pendingPaste = chosen
+    elseif commands[chosen] then
+        input:runAction(chosen, edit.keypressed, edit, '')
+        play:updateTracks()
+    else sidebar:to(chosen) end
+end
+
 function toolbar.update(tool)
     Nui:stylePush(transparent)
-    local opened = Nui:windowBegin('editTool', ly.x, ly.y, ly.w, ly.h)
+    local opened = Nui:windowBegin('editTool', ly.x, 0, ly.w, ly.y+ly.h)
     if opened then
-        Nui:layoutSpaceBegin('static', ly.h, #ly.actions + #fields * 3 + 4)
+        menuBar(tool)
+        Nui:layoutSpaceBegin('static', ly.h, #ly.actions + #fields * 3 + 2)
         Nui:stylePush(overlay)
         for _, action in ipairs(ly.actions) do
             local id, x, w = unpack(action)
@@ -115,7 +250,13 @@ end
 
 function toolbar.draw()
     love.graphics.push('all')
-    draw.box(c.bar, ly.x, ly.y, ly.w, ly.transportH)
+    draw.box(c.panel,0,0,WINDOW.w,ly.y)
+    palette:draw()
+    if editTool.pendingPaste then
+        draw.text(i18n:get('pasteTarget'),1216,ly.y/2,c.accent,FONT.normal)
+    end
+    love.graphics.translate(0, ly.y)
+    draw.box(c.bar, ly.x, 0, ly.w, ly.transportH)
     draw.box(c.panel, ly.x, ly.transportH, ly.w, ly.h - ly.transportH)
     draw.box(c.edge, ly.x, ly.h-1, ly.w, 1)
     draw.brand(16, 28)
@@ -124,7 +265,7 @@ function toolbar.draw()
     for _, action in ipairs(ly.actions) do
         local id, x, w, icon, label, style = unpack(action)
         if id == 'play pause' and Audio:isPlaying() then icon = 'pause' end
-        local hot = draw.inside(x, ly.buttonY, w, ly.buttonH)
+        local hot = not editTool.menuOpen and draw.inside(x, ly.y+ly.buttonY, w, ly.buttonH)
         draw.control(x, ly.buttonY, w, ly.buttonH, icon, label and i18n:get(label),
             style, hot, hot and mouse.down)
     end

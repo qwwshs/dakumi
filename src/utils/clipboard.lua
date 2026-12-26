@@ -9,6 +9,20 @@
 
 local clipboard = {}
 
+-- 框选范围独立于当前剪贴板，清空选区时保留筛选。
+clipboard.boxTypes = {note=true, wipe=true, hold=true, event=true, event_group=true}
+
+function clipboard:canBoxSelect(item)
+    local kind = item:getType()
+    if self.boxTypes[kind] == nil then kind = 'event' end
+    return self.boxTypes[kind]
+end
+
+function clipboard:clearSelection()
+    self.tab = table.copy(self.meta)
+    self.mouse_start_pos.down = false
+end
+
 --- 默认的空剪贴板结构
 clipboard.meta = {
     note = {},

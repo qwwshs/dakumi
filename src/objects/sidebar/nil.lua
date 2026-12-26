@@ -2,10 +2,8 @@
 local Gnil = group:new('nil')
 Gnil.type = "nil"
 local draw = require 'src.objects.workspace'
-local pages = {'chart info','preference','track','settings','event groups','custom transitions'}
+local pages = {'track','settings','event groups','custom transitions'}
 local pageTitles = {['event groups']='event_group.title',['custom transitions']='custom_trans.title'}
-local hints = {'placeNote','placeWipe','placeHold','placeEvent','directEventEditing','play','demo','save','undo','redoing'}
-
 local function heading(name)
     Nui:layoutRow('dynamic', 36, 1)
     if FONT then Nui:styleSetFont(FONT.body) end
@@ -15,6 +13,8 @@ end
 
 function Gnil:Nui()
     heading('project')
+    Nui:layoutRow('dynamic', sidebar.layout.uiH, 1)
+    if Nui:button(i18n:get('chart info')) then sidebar:to('chart info') end
     Nui:layoutRow('dynamic', sidebar.layout.uiH, 2)
     for _, name in ipairs(pages) do
         if Nui:button(i18n:get(pageTitles[name] or name)) then sidebar:to(name) end
@@ -24,16 +24,6 @@ function Gnil:Nui()
     Nui:layoutRow('dynamic', sidebar.layout.uiH, 2)
     -- 让扩展自行提供入口，按插件层号排列。
     self('Nui')
-
-    heading('shortcuts')
-    Nui:layoutRow('dynamic', 26, {0.62,0.38})
-    for _, name in ipairs(hints) do
-        local binding = draw.key(name)
-        if binding ~= '' then
-            Nui:label(i18n:get('keybind.action.'..name))
-            Nui:label(binding, 'right', draw.hex(draw.colors.muted))
-        end
-    end
 end
 
 -- 独立小窗口固定在侧边栏右下角，不受上方列表滚动位置影响。

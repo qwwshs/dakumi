@@ -24,15 +24,15 @@ function ui:tip(...)
     local buttonColor
     if settings.theme == 'light' then
         buttonColor = {
-            ['normal'] = '#B8D9EE', -- 日间模式：浅蓝底配深色文字
-            ['hover'] = '#98C8E7',
-            ['active'] = '#78B3D8',
+            ['normal'] = '#CDDDFF', -- 日间模式：浅蓝底配深色文字
+            ['hover'] = '#BDD0FF',
+            ['active'] = '#A5BFF8',
         }
     else
         buttonColor = {
-            ['normal'] = '#17373F',
-            ['hover'] = '#3D3D3D',
-            ['active'] = '#1E6F9F',
+            ['normal'] = '#304A80',
+            ['hover'] = '#3B5991',
+            ['active'] = '#4368AA',
         }
     end
     Nui:stylePush({

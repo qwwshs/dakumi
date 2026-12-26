@@ -1,20 +1,20 @@
 -- 工作区与 Nuklear 共用的语义色。主题切换时就地更新，保留外部引用。
 local palettes = {
     dark = {
-        base = '#101218', panel = '#191C24', bar = '#1E222C', control = '#272D39',
-        hover = '#333B4A', edge = '#343A49', subtle = '#252A35', field = '#11141B',
-        text = '#F0F3FA', muted = '#A8B1C4', dim = '#8995AB', ink = '#0B2728',
-        accent = '#65E4CF', bright = '#93F5DE', selected = '#1D393D', pressed = '#41BFAF',
-        gold = '#F5D37A', red = '#FF9099', blue = '#7FB6FF', violet = '#B29BFF',
-        danger = '#402530', cover = '#13212E',
+        base = '#101217', panel = '#1B1D24', bar = '#22252E', control = '#2B2F3B',
+        hover = '#393F50', edge = '#383E4E', subtle = '#272B36', field = '#14161E',
+        text = '#F3F4F9', muted = '#B4BACE', dim = '#959DB4', ink = '#0B1533',
+        accent = '#91B2FF', bright = '#B5CEFF', selected = '#293D68', pressed = '#7298EF',
+        gold = '#FFBD87', red = '#FF969D', blue = '#77D8DB', violet = '#C2A3FA',
+        danger = '#462930', cover = '#151C34',
     },
     light = {
-        base = '#F3F5F9', panel = '#FFFFFF', bar = '#E9EDF4', control = '#E4EAF2',
-        hover = '#D4DDEB', edge = '#C9D2DF', subtle = '#E6EAF0', field = '#F5F7FB',
-        text = '#1C2636', muted = '#4B586F', dim = '#606D80', ink = '#FFFFFF',
-        accent = '#087866', bright = '#0B8976', selected = '#D4F2EB', pressed = '#096455',
-        gold = '#A3630B', red = '#B4384E', blue = '#266ABA', violet = '#7252BC',
-        danger = '#FBE0E5', cover = '#13212E',
+        base = '#F1F3F8', panel = '#FFFFFF', bar = '#E9EDF6', control = '#E6EAF3',
+        hover = '#D9E0EF', edge = '#CCD2E2', subtle = '#EAEDF5', field = '#F6F7FC',
+        text = '#1B2234', muted = '#4B566E', dim = '#606D84', ink = '#FFFFFF',
+        accent = '#315ACA', bright = '#4068D8', selected = '#DAE5FF', pressed = '#2347AA',
+        gold = '#A94D18', red = '#B63850', blue = '#046F7A', violet = '#7450B5',
+        danger = '#FCE2E5', cover = '#DDE6FC',
     }
 }
 

@@ -2,10 +2,12 @@
 local g = love.graphics
 local line, rect, circle = g.line, g.rectangle, g.circle
 return {
-    logo = function()
-        g.polygon('fill', -7,-8, 10,-8, 7,-2, -10,-2)
-        g.setColor(require('config.colors.theme').gold)
-        g.polygon('fill', -3,1, 9,1, 6,7, -6,7)
+    logo = function(size)
+        local image = size <= 32 and isImage.dakumi_32 or isImage.dakumi
+        local w, h = image:getDimensions()
+        local scale = 20 / math.max(w,h)
+        g.setColor(1,1,1,1)
+        g.draw(image, 0, 0, 0, scale, scale, w/2, h/2)
     end,
     plus = function() line(-6,0,6,0) line(0,-6,0,6) end,
     minus = function() line(-6,0,6,0) end,

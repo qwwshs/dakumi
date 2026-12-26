@@ -46,7 +46,7 @@ local function makeUiIcon(path, theme, name)
         data:mapPixel(function(x, y, r, g, b, a)
             return tint[1], tint[2], tint[3], a * tint[4]
         end)
-    elseif theme == 'light' then
+    elseif theme == 'light' and name ~= 'dakumi' then
         data:mapPixel(function(x, y, r, g, b, a)
             -- 灰度抗锯齿仍由 alpha 保留，颜色统一为深灰。
             return 0.16, 0.17, 0.19, a

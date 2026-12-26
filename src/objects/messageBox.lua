@@ -13,11 +13,12 @@ function messageBox:draw()
             local y = 731 - (#self.message-i) * 44
             local alpha = math.min(1, (2.5-age)*3)
             local width = FONT.body:getWidth(item.text)+40
-            g.setColor(0.14,0.18,0.23,0.97*alpha)
+            local c = ui.colors
+            g.setColor(c.bar[1],c.bar[2],c.bar[3],0.98*alpha)
             g.rectangle('fill', 62, y, width, 36, 5)
-            g.setColor(0.40,0.90,0.81,alpha)
+            g.setColor(c.accent[1],c.accent[2],c.accent[3],alpha)
             g.rectangle('fill', 62,y+5,3,26,2)
-            ui.text(item.text,82,y+18,{0.94,0.96,1,alpha})
+            ui.text(item.text,82,y+18,{c.text[1],c.text[2],c.text[3],alpha})
         end
     end
 end

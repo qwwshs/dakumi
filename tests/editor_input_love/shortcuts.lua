@@ -1,0 +1,337 @@
+-- 在真实输入路由和 Nuklear 窗口上验证空白右键、单选优先级和菜单落点。
+local Chart = require 'src.services.chartService'
+local Audio = require 'src.services.audioService'
+local Coord = require 'src.services.coordinateService'
+local clipboard = require 'src.utils.clipboard'
+local shortcuts = require 'src.objects.play.shortcuts'
+local input = require 'src.utils.input'
+local laneX, noteY, emptyY
+
+local function item(action)
+    for _, row in ipairs(shortcuts.rows) do
+        if row.action == action then return row end
+    end
+end
+
+local function press(point, x, y, button)
+    point(x, y)
+    love.mousepressed(mouse.x, mouse.y, button, false, 1)
+end
+
+local function release(button)
+    love.mousereleased(mouse.x, mouse.y, button, false, 1)
+end
+
+local function pressAction(point, action)
+    local row = assert(item(action), action)
+    press(point, shortcuts.x+24, shortcuts.y+8+row.top+shortcuts.rowHeight/2, 1)
+end
+
+return function(step, point, tapKey)
+    if step == 1 then
+        directEventEditing.open = false
+        sidebar:to('nil')
+        clipboard.tab = table.copy(clipboard.meta)
+        Chart:setChart({bpm_list={{bpm=120,beat={0,0,1}}}, event={},
+            note={{type='note',track=1,beat={2,0,1}}}})
+        Chart:load()
+        Audio:seek(0, {pause=true})
+        track:to('track',1)
+        denom:to('scale',1)
+        laneX = play.layout.edit.x + play.layout.edit.interval/2
+        noteY, emptyY = Coord:toY(2), Coord:toY(3)+5
+        -- 仅替换测试进程中的键位，不写用户配置。
+        input:new('placeNote', {'r'})
+    elseif step == 3 or step == 5 then
+        press(point, laneX, noteY, 2)
+        assert(not shortcuts.open and #clipboard.tab.note == (step == 3 and 1 or 0), '单选优先级错误')
+    elseif step == 4 or step == 6 or step == 8 or step == 14 or step == 20 or step == 25 then
+        release(2)
+    elseif step == 7 or step == 13 then
+        press(point, laneX, emptyY, 2)
+        assert(not item('directEventEditing'))
+        assert(shortcuts.open and item('placeNote') and not item('placeEvent'))
+        assert(require('src.objects.workspace').key('placeNote') == 'R', '未显示当前键位')
+    elseif step == 10 then
+        pressAction(point, 'placeNote')
+    elseif step == 11 or step == 17 or step == 23 then
+        release(1)
+    elseif step == 12 then
+        assert(not shortcuts.open and Chart:getNoteCount() == 2 and fNote:click(emptyY,1), '放置落点错误')
+        assert(Chart:getNote(2):getBeatValue() == beat:get(beat:toNearby(Coord:yToBeat(emptyY))))
+        point(laneX, Coord:toY(4)+5)
+        tapKey('r')
+        assert(Chart:getNoteCount() == 3, '菜单动作未还原键盘输入')
+        assert(redo:undo() and redo:undo())
+    elseif step == 16 then
+        press(point, 184, editTool.layout.y+27, 1)
+        assert(not shortcuts.open)
+    elseif step == 18 then
+        assert(room.__type=='edit' and not edit.returnToLibrary, '菜单外点击穿透')
+        tabs:addTab()
+        tabs.list[2].track = 2
+    elseif step == 19 then
+        press(point, tabs:windowX(2)+play.layout.edit.interval/2, emptyY, 2)
+    elseif step == 22 then
+        pressAction(point, 'placeWipe')
+    elseif step == 24 then
+        assert(fNote:click(emptyY, 2) and not fNote:click(emptyY, 1), '多标签页轨道错误')
+        press(point, tabs:windowX(2)+play.layout.edit.interval*1.5, emptyY, 2)
+        assert(shortcuts.open and item('placeEvent') and not item('placeHold'), '事件列操作错误')
+    elseif step == 26 then
+        tapKey('escape')
+        assert(not shortcuts.open, 'Esc 未关闭快捷菜单')
+        tabs:closeTab(2)
+        Chart:add(require('src.models.Event').new({type='x',track=1,beat={1,0,1},beat2={2,0,1},from=10,to=30}))
+    elseif step == 28 then
+        press(point, laneX+play.layout.edit.interval, Coord:toY(1.5), 2)
+        assert(not shortcuts.open and #clipboard.tab.event == 1, '右键事件应优先单选')
+    elseif step == 29 or step == 31 or step == 37 then
+        release(2)
+    elseif step == 30 then
+        press(point, laneX+play.layout.edit.interval, emptyY, 2)
+        assert(shortcuts.open and item('copy') and sidebar.displayed_content == 'events', '空白右键丢失选区')
+    elseif step == 33 then
+        pressAction(point, 'copy')
+    elseif step == 34 then
+        release(1)
+    elseif step == 36 then
+        assert(not shortcuts.open and clipboard.tab.type == 'copy', '菜单未执行复制')
+        press(point, laneX, emptyY, 2)
+    elseif step == 39 then
+        assert(shortcuts.open)
+        point(shortcuts.x+16, shortcuts.y+16)
+        tapKey('r')
+        assert(not shortcuts.open and fNote:click(emptyY,1), '改键后未在右键落点执行')
+    elseif step == 41 then
+        press(point, shortcuts.x+16, shortcuts.y+16, 2)
+        assert(shortcuts.open, '已关闭的窗口吞掉了下一次右键')
+    elseif step == 42 then
+        release(2)
+    elseif step == 44 then
+        point(shortcuts.x+16, shortcuts.y+16)
+        love.keypressed('lctrl','lctrl',false)
+        tapKey('z')
+        love.keyreleased('lctrl','lctrl')
+        assert(not shortcuts.open and not fNote:click(emptyY,1), '菜单内组合键没有撤销')
+        assert(not iskeyboard.ctrl and not input:getUIKeyboard().ctrl, '菜单关闭后修饰键未释放')
+    elseif step == 46 then
+        press(point, laneX, emptyY, 2)
+    elseif step == 47 then
+        release(2)
+    elseif step == 49 then
+        pressAction(point, 'demo')
+    elseif step == 50 then
+        release(1)
+    elseif step == 52 then
+        assert(not shortcuts.open and demo.open and room.__type == 'demo', '菜单预览未切换场景')
+        point(500,400)
+        tapKey('tab')
+        assert(room.__type == 'edit', '菜单预览无法正常返回')
+    elseif step >= 55 and step <= 70 then
+        local menu = ({1,2,5,1,1,4,2,3})[math.floor((step-55)/2)+1]
+        if step%2 == 1 then
+            press(point, (menu-0.5)*78, 15, 1)
+        else
+            release(1)
+            if step == 64 then
+                assert(not editTool.menuOpen, '重复点击标题没有收起菜单')
+            else
+                assert(editTool.menuOpen == menu, '单击未直接切换菜单')
+            end
+        end
+    elseif step == 72 then
+        assert(editTool.menuOpen == 3, '谱面菜单未展开')
+        press(point,210,49,1)
+    elseif step == 73 then
+        release(1)
+    elseif step == 75 then
+        assert(sidebar.displayed_content == 'chart info' and not editTool.menuOpen, '顶部菜单未打开谱面信息')
+    elseif step == 77 or step == 85 then
+        press(point,110,16,1)
+    elseif step == 78 or step == 81 or step == 86 or step == 89 then
+        release(1)
+    elseif step == 80 or step == 88 then
+        assert(editTool.menuOpen == 2)
+        press(point,130,117,1)
+    elseif step == 83 then
+        assert(directEventEditing.open and not editTool.menuOpen, '编辑菜单未开启直观编辑')
+    elseif step == 91 then
+        assert(not directEventEditing.open and not editTool.menuOpen, '编辑菜单未关闭直观编辑')
+        print('PASS: 右键选中、快捷菜单、组合键、预览、多标签页及顶部菜单')
+        clipboard.tab = table.copy(clipboard.meta)
+        sidebar:to('nil')
+        Audio:seek(0,{pause=true})
+        local sound = love.sound.newSoundData(441000,44100,16,1)
+        Audio:setSource(love.audio.newSource(sound,'static'))
+        Audio:setSoundData(sound)
+        settings.selection_mode = 'shift'
+    elseif step == 93 or step == 96 or step == 99 then
+        press(point,laneX,noteY+35,1)
+    elseif step == 94 or step == 97 or step == 100 then
+        point(laneX,noteY-35)
+        if step == 97 then love.keypressed('lshift','lshift',false) end
+        release(1)
+        if step == 97 then love.keyreleased('lshift','lshift') end
+        assert(#clipboard.tab.note==(step==94 and 0 or 1),'框选模式错误 '..step)
+        if step == 97 then
+            clipboard.tab = table.copy(clipboard.meta)
+            settings.selection_mode = 'release'
+        end
+    elseif step == 102 or step == 109 or step == 118 then
+        press(point,110,16,1)
+    elseif step == 103 or step == 106 or step == 110 or step == 113 or step == 116 or step == 119 or step == 122 then
+        release(1)
+    elseif step == 105 then
+        press(point,130,185,1)
+    elseif step == 108 then
+        assert(clipboard.tab.type=='copy','鼠标复制失败')
+    elseif step == 112 then
+        press(point,130,253,1)
+    elseif step == 115 then
+        assert(editTool.pendingPaste=='paste','鼠标粘贴未等待落点')
+        press(point,laneX,emptyY,1)
+    elseif step == 117 then
+        assert(fNote:click(emptyY,1) and not editTool.pendingPaste, '粘贴落点错误')
+    elseif step == 121 then
+        press(point,130,355,1)
+    elseif step == 124 then
+        assert(#clipboard.tab.note==0, '取消选中失败')
+        press(point,500,350,3)
+        point(500,450)
+        assert(math.abs(Audio:getCurrentBeat()-1)<0.01,'中键平移错误')
+        release(3)
+        assert(not play.pan)
+        tapKey('tab')
+        point(320,25)
+    elseif step == 127 or step == 131 then
+        press(point,320,25,1)
+    elseif step == 128 or step == 132 then
+        release(1)
+    elseif step == 130 then
+        assert(Audio:isPlaying(), '预览鼠标播放失败')
+    elseif step == 134 then
+        assert(not Audio:isPlaying(), '预览鼠标暂停失败')
+        tapKey('tab')
+        Audio:seek(0,{pause=true})
+        point(100,108)
+    elseif step == 137 then
+        local before = denom.denom
+        love.wheelmoved(0,1)
+        assert(denom.denom==before+1,'未响应悬停滚轮')
+        denom:to('denom',before)
+        tabs:startRename(1)
+    elseif step == 140 then
+        tabs.list[1].renameBuf.value='35'
+        press(point,1147,tabs.layout.tabBar.y+13,1)
+    elseif step == 141 then
+        release(1)
+    elseif step == 143 then
+        assert(not tabs:isRenaming() and track.track==1,'取消标签页改名失败')
+        press(point,260,15,1)
+    elseif step == 144 or step == 147 or step == 155 then
+        release(1)
+    elseif step == 146 then
+        press(point,283,151,1)
+    elseif step == 149 then
+        assert(require('src.utils.editState').fastScroll)
+        point(500,450)
+        love.wheelmoved(0,1)
+        assert(math.abs(Audio:getCurrentBeat()-settings.contact_roller*4/denom.denom)<0.01,'加速滚动失败')
+        Audio:seek(0,{pause=true})
+    elseif step == 150 then
+        press(point,laneX,noteY,2)
+        assert(play.rightPress and not shortcuts.open)
+        play.rightPress.time = love.timer.getTime()-0.5
+    elseif step == 152 then
+        release(2)
+        assert(shortcuts.open and item('delete'),'长按未打开删除入口')
+    elseif step == 154 then
+        pressAction(point,'delete')
+    elseif step == 157 then
+        assert(not fNote:click(noteY,1) and #clipboard.tab.note==0,'长按删除失败')
+        print('PASS: 两种框选方式、菜单复制粘贴、取消选择、中键平移、预览播放暂停')
+        local palette = require 'src.objects.editTool.palette'
+        assert(palette.active == 'select')
+        local function click(x,y)
+            press(point,x,y,1)
+            release(1)
+        end
+        local function tool(i)
+            click(454+(i-1)*96,16)
+        end
+        local function place(b,offset)
+            click(laneX+(offset or 0),Coord:toY(b))
+        end
+        local count = Chart:getNoteCount()
+        tool(1)
+        place(1)
+        place(1.5)
+        assert(Chart:getNoteCount()==count+2 and fNote:click(Coord:toY(1),1),'连续放置或整拍吸附失败')
+        tool(2)
+        place(2)
+        assert(Chart:getNote(fNote:click(Coord:toY(2),1)):getType()=='wipe')
+        tool(3)
+        place(3.5)
+        place(4)
+        assert(Chart:getNote(fNote:click(Coord:toY(3.5),1)):isHold())
+        place(4.5)
+        tool(4)
+        assert(fNote.hold_type==0)
+        local events = Chart:getEventCount()
+        place(1,120)
+        place(2,120)
+        assert(Chart:getEventCount()==events+1,'事件工具失败')
+        tool(5)
+        place(1.5,120)
+        place(2)
+        assert(Chart:getEventCount()==events and not fNote:click(Coord:toY(2),1),'删除工具失败')
+        tool(6)
+        assert(palette.active=='select')
+        press(point,laneX,Coord:toY(0.75),1)
+        point(laneX,Coord:toY(1.75))
+        release(1)
+        assert(#clipboard.tab.note==2,'切回框选失败')
+        print('PASS: 顶部六种鼠标工具、两段放置和切换取消')
+    elseif step == 160 then
+        press(point,1178,16,1)
+    elseif step == 161 or step == 164 or step == 168 or step == 175 or step == 178 then
+        release(1)
+    elseif step == 163 then
+        assert(require('src.objects.editTool.palette').filterOpen)
+        press(point,1030,82,1)
+    elseif step == 167 then
+        assert(not clipboard.boxTypes.note and clipboard.boxTypes.hold and #clipboard.tab.note==2)
+        press(point,1178,16,1)
+    elseif step == 170 then
+        press(point,laneX,Coord:toY(0.75),1)
+        point(laneX,Coord:toY(4.25))
+        release(1)
+        assert(#clipboard.tab.note==1 and clipboard.tab.note[1]:isHold(),'框选未过滤 Note')
+        press(point,laneX,Coord:toY(1),2)
+        release(2)
+        assert(#clipboard.tab.note==2,'框选筛选干扰了右键')
+    elseif step == 174 then
+        press(point,1178,16,1)
+    elseif step == 177 then
+        press(point,1030,51,1)
+    elseif step == 180 then
+        assert(clipboard.boxTypes.note and clipboard.boxTypes.hold,'全选类型失败')
+        press(point,1178,16,1)
+    elseif step == 181 then
+        release(1)
+    elseif step == 183 then
+        tabs:addTab()
+        tabs.list[2].track = 2
+        clipboard.boxTypes.note = false
+    elseif step == 185 then
+        press(point,tabs:windowX(1)+10,Coord:toY(0.75),1)
+        point(tabs:windowX(2)+45,Coord:toY(4.25))
+        release(1)
+        assert(#clipboard.tab.note==2 and clipboard.tab.note_tabidx[1]==2
+            and clipboard.tab.note_tabidx[2]==1,'跨标签筛选的轨道映射错误')
+        clipboard.boxTypes.note = true
+        print('PASS: 框选类型、保留选区、右键单选、恢复全部及跨标签框选')
+        return true
+    end
+end

@@ -82,9 +82,27 @@ return function()
     assert(forwarded,'Unknown JSON did not reach the generic plugin entry')
     local nativeJson='{"note":[],"event":[],"bpm_list":[{"beat":[0,0,1],"bpm":120}],"components":[]}'
     menu.importFile=function() error('Dakumi JSON must take priority over plugins') end
-    menu.flushed=function() end
-    menu:filedropped({open=function() return true end,read=function() return nativeJson end,
-        close=function() end,getFilename=function() return 'C:/test/native.json' end})
+    local dialog = require('src.utils.audioDialog')
+    local picker = require('src.objects.menu.picker')
+    local oldOpen, oldNew, oldSong = dialog.open, nativefs.newFile, menu.selectMusicPos
+    menu.chartTab, menu.selectMusicPos = {'test'}, 1
+    local dir = menu:directory()
+    local saved = {[dir..'native.json']='keep'}
+    local selected
+    dialog.open = function() return true, 'C:/test/native.json' end
+    nativefs.newFile = function(path)
+        return {open=function() return true end,read=function() return nativeJson end,
+            close=function() end,getFilename=function() return path end}
+    end
+    nativefs.getInfo = function(path) return saved[path] end
+    nativefs.write = function(path,data) saved[path]=data; return true end
+    menu.flushed = function(_,_,path) selected = path end
+    picker:open('chart')
+    assert(picker.formats.t3pkg and picker.formats.t3proj and picker.formats.mc and picker.formats.mcz)
+    assert(saved[dir..'native.json']=='keep' and saved[dir..'native_.json']==nativeJson)
+    assert(selected==dir..'native_.json', '未选中新导入的谱面')
+    dialog.open, nativefs.newFile, menu.selectMusicPos = oldOpen, oldNew, oldSong
+    nativefs.getInfo, nativefs.write = oldInfo, oldWrite
     menu.importFile,menu.chartTab,menu.flushed=oldImport,oldTabs,oldFlushed
     manager:unregister('_test_import')
     print('PASS: seven real import combinations, decoded audio/background, WAV/PNG roundtrip and Takana JSON menu routing')

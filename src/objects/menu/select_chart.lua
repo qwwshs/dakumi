@@ -32,6 +32,7 @@ function charts:draw()
     ui.box(c.edge,x,384,w,1)
     ui.text(tr('charts'),x,419,c.text,FONT.title)
     ui.text(#rows,x+100,420,c.dim)
+    ui.button(x+w-304,400,146,38,'import',tr('import chart'),view.importChart)
     ui.button(x+w-146,400,146,38,'plus',tr('new chart'),view.newChart)
     ui.box(c.panel,x,448,w,36,4)
     for _, col in ipairs({{64,'chart'}, {410,'chartor'}, {650,'BPM'}, {812,'note'}, {969,'event'}}) do

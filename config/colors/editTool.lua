@@ -3,7 +3,7 @@ local colors = {}
 
 function colors.setTheme()
     colors.sliderLine = {unpack(palette.edge)}
-    colors.slider = {unpack(palette.panel)}
+    colors.slider = {unpack(palette.field)}
     colors.progress = {unpack(palette.accent)}
 end
 

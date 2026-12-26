@@ -5,8 +5,9 @@ local demoNowX = object:new('demoNowX')
 
 function demoNowX:draw()
     if not tabs:isSingle() then return end
-    local y = settings.judge_line_y + 48
-    if y + 54 > WINDOW.h then return end
+    local y = math.max(play.layout.y+22, settings.judge_line_y + play.layout.footerGap)
+    local h = WINDOW.h - y
+    if h < 28 then return end
     local c = draw.colors
     local x, snapped = '—', '—'
     if play:mouseInPlay() and play:mouseInDemo() then
@@ -14,22 +15,28 @@ function demoNowX:draw()
         snapped = math.roundToPrecision(fTrack:track_get_near_fence_x(),100)
     end
     love.graphics.push('all')
-    draw.box(c.panel, 20, y, play.layout.demo.w-20, WINDOW.h-y)
-    draw.box(c.edge, 20, y, play.layout.demo.w-20, 1)
-    local function field(pos, title, value, tint)
-        draw.text(title, pos, y+23, c.muted, FONT.normal)
-        draw.text(value, pos, y+51, tint or c.text, FONT.title, 142)
+    local left = play.layout.slider.w
+    draw.box(c.panel, left, y, play.layout.demo.w-left, h)
+    draw.box(c.edge, left, y, play.layout.demo.w-left, 1)
+    local cy = y+h/2
+    -- 统计与定位数据共用底栏。判定线较低时改成一行，保留所有五个读数。
+    local function field(pos, width, title, value, color)
+        if h >= 76 then
+            draw.text(title, pos, cy-14, c.muted, FONT.normal, width)
+            draw.text(value, pos, cy+14, color, FONT.title, width)
+        else
+            local labelW = math.min(FONT.normal:getWidth(title), width-64)
+            draw.text(title, pos, cy, c.muted, FONT.normal, labelW)
+            draw.text(value, pos+labelW+10, cy, color, FONT.body, width-labelW-10)
+        end
     end
-    field(52, i18n:get('note'), Chart:getNoteCount(), c.accent)
-    field(210, i18n:get('event'), Chart:getEventCount(), c.blue)
-    field(368, i18n:get('active track'), track.track)
-    field(548, i18n:get('cursor')..'  X', x)
-    field(714, i18n:get('snap')..'  X', snapped)
-    if y+112 <= WINDOW.h then
-        draw.box(c.edge, 52, y+82, 798, 1)
-        draw.icon('music',62,y+109,c.muted,18)
-        draw.text(menu:songTitle()..'   /   '..menu:chartTitle(), 86, y+109, c.muted, FONT.body, 730)
-    end
+    field(left+24, 126, i18n:get('note'), Chart:getNoteCount(), c.text)
+    field(left+164, 126, i18n:get('event'), Chart:getEventCount(), c.text)
+    field(left+304, 148, i18n:get('active track'), track.track, c.accent)
+    local divider = math.min(50, h-20)
+    draw.box(c.edge, left+462, cy-divider/2, 1, divider)
+    field(left+488, 166, i18n:get('cursor')..'  X', x, c.text)
+    field(left+670, 168, i18n:get('snap')..'  X', snapped, c.accent)
     love.graphics.pop()
 end
 

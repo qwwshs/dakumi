@@ -2,6 +2,7 @@
 local ChartService = require('src.services.chartService')
 local Gtrack = group:new('track')
 Gtrack.type = 'track'
+Gtrack.listName = 'filtered-tracks'
 Gtrack.layout = require('config.layouts.sidebar').track
 Gtrack.turnOnFilter = {value = false}
 Gtrack.filterExpanded = true
@@ -92,12 +93,10 @@ function Gtrack:matches(trackId, position, name)
     return true
 end
 
--- 主窗口通常自行处理滚轮；若 Nuklear 没有移动滚动条，下帧补一次。
+-- 列表子窗口通常自行处理滚轮；若 Nuklear 没有移动滚动条，下帧补一次。
 function Gtrack:wheelmoved(x, y)
-    if sidebar.displayed_content ~= 'track' or demo.open or y == 0 then return end
-    local bounds = sidebar.layout
-    if mouse.x < bounds.x or mouse.x > bounds.x + bounds.w or
-        mouse.y < bounds.y or mouse.y > bounds.y + bounds.h then return end
+    if sidebar.displayed_content ~= 'track' or y == 0 then return end
+    if not contains(self.listBounds, mouse.x, mouse.y) then return end
     if contains(self.comboPopup, mouse.x, mouse.y) then return end
     for _, combo in pairs(self.comboHeaders or {}) do
         if contains(combo, mouse.x, mouse.y) then return end
@@ -110,26 +109,22 @@ function Gtrack:wheelmoved(x, y)
 end
 
 function Gtrack:applyPendingWheel()
-    local scrollX, scrollY = Nui:windowGetScroll()
+    local scrollX, scrollY = Nui:groupGetScroll(self.listName)
     if self.pendingWheel ~= nil then
         if self.pendingWheel ~= 0 and
             (self.wheelStartScroll == nil or math.abs(scrollY - self.wheelStartScroll) < 0.01) then
             -- 每格约为一条轨道的高度，向下滚动时增加纵向滚动值。
             scrollY = math.max(0, scrollY - self.pendingWheel * self.layout.uiH)
-            Nui:windowSetScroll(scrollX, scrollY)
+            Nui:groupSetScroll(self.listName, scrollX, scrollY)
         end
         self.pendingWheel = nil
         self.wheelStartScroll = nil
     end
-    local _, actualY = Nui:windowGetScroll()
+    local _, actualY = Nui:groupGetScroll(self.listName)
     self.lastScrollY = actualY
 end
 
 function Gtrack:Nui()
-    local layout = self.layout
-    local allTrack = fTrack:track_get_all_track()
-    local allTrackPos = play:get_all_track_pos() or {}
-
     Nui:layoutRow('dynamic', 32, {0.45, 0.55})
     Nui:label(i18n:get('track_filter.current') .. ': ' .. tostring(track.track))
     if Nui:button(i18n:get('track_filter.edit_current')) then
@@ -138,6 +133,12 @@ function Gtrack:Nui()
     end
 
     self:drawFilter()
+end
+
+function Gtrack:NuiList()
+    local layout = self.layout
+    local allTrack = fTrack:track_get_all_track()
+    local allTrackPos = play:get_all_track_pos() or {}
 
     Nui:layoutRow('dynamic', layout.uiH, {0.78, 0.22})
     for _, trackId in ipairs(allTrack) do
@@ -156,7 +157,6 @@ function Gtrack:Nui()
             end
         end
     end
-    self:applyPendingWheel()
 end
 
 function Gtrack:drawFilter()

@@ -21,6 +21,10 @@ local function import()
     require('src.objects.menu.picker'):open()
 end
 
+function view.importChart()
+    require('src.objects.menu.picker'):open('chart')
+end
+
 local function header()
     ui.box(c.bar, 0, 0, WINDOW.w, layout.header)
     ui.brand(25, 36)
@@ -39,9 +43,10 @@ local function header()
 end
 
 -- 无封面时使用静态等高线，只生成一次画布。
-local landscape
+local landscape, contourTheme
 local function contours(x, y, w, h)
-    if not landscape then
+    if not landscape or contourTheme ~= settings.theme then
+        contourTheme = settings.theme
         landscape = g.newCanvas(1200,420)
         g.push('all')
         g.setCanvas(landscape)
@@ -59,7 +64,8 @@ local function contours(x, y, w, h)
                     + math.cos(u*17 - t*4)*39 + math.sin(u*5.5-0.6)*47)
                 path[#path+1], path[#path+2] = u*1200, v
             end
-            g.setColor(0.31+0.36*t, 0.96-0.42*t, 0.82+0.18*t, 0.86-0.56*t)
+            local a, b = c.blue, c.violet
+            g.setColor(a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t, a[3]+(b[3]-a[3])*t, 0.94-0.5*t)
             g.line(path)
         end
         g.pop()
@@ -76,8 +82,9 @@ local function empty()
     ui.icon('logo',800,255,c.accent,90)
     ui.text(tr('first chart'),0,496,c.text,FONT.heading,WINDOW.w,'center')
     ui.text(tr('drop here'),0,549,c.muted,FONT.label,WINDOW.w,'center')
-    ui.button(693,600,214,52,'import',tr('import audio'),import,'primary')
-    ui.text('MP3     /     OGG     /     WAV',0,690,c.dim,FONT.normal,WINDOW.w,'center')
+    ui.button(578,600,214,52,'import',tr('import audio'),import,'primary')
+    ui.button(808,600,214,52,'chart',tr('import chart'),view.importChart)
+    ui.text(tr('empty import hint'),0,690,c.dim,FONT.normal,WINDOW.w,'center')
 end
 
 local function cover()

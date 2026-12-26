@@ -70,57 +70,30 @@ local toolbar = require 'src.objects.editTool.toolbar'
 
 function editTool:update(dt)
     self('update', dt)
-    if not demo.open then toolbar.update(self) end
+    toolbar.update(self)
 end
 
 function editTool:draw()
-    if demo.open then return end
     self('draw')
     toolbar.draw(self)
 end
 
 function editTool:keypressed(key)
-    if demo.open then
-        return
-    end
     if tabs and tabs:isRenaming() then return end --标签页重命名时屏蔽快捷键
     if mouse.x >= self.layout.x + self.layout.w then return end
     self('keypressed',key)
-
-
-end
-
-function editTool:mousepressed( x, y, button, istouch, presses )
-    if demo.open then
-        return
-    end
-    self('mousepressed', x, y, button, istouch, presses )
 end
 
 function editTool:textinput(input)
-    if demo.open then
-        return
-    end
     if tabs and tabs:isRenaming() then return end --标签页重命名时文本只交给输入框
     self('textinput',input)
 end
 
-function editTool:mousereleased( x, y, button, istouch, presses )
-    if demo.open then
-        return
-    end
-    
-    self('mousereleased', x, y, button, istouch, presses )
-end
-
 function editTool:wheelmoved(x, y)
-    if demo.open then
-        return
-    end
     if math.intersect(mouse.x,mouse.x,self.layout.x,self.layout.x + self.layout.w) and math.intersect(mouse.y,mouse.y,self.layout.y,self.layout.y + self.layout.h) then
         self("wheelmovedInEditTool",x, y)
     end
-    if math.intersect(mouse.x,mouse.x,play.layout.x,play.layout.x + play.layout.w) and math.intersect(mouse.y,mouse.y,play.layout.y,play.layout.y + play.layout.h) then 
+    if play:mouseInPlay() then
         self("wheelmovedInPlay",x, y) --有些控件需要更新play的属性
      end
 

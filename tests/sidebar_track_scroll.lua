@@ -28,28 +28,42 @@ for i, name in ipairs({'operation history', 'equalizer', 'takana'}) do
 end
 home:Nui()
 assert(table.concat(labels, ',') ==
-    'chart info,preference,track,settings,event_group.title,custom_trans.title,operation history,equalizer,takana',
+    'chart info,track,settings,event_group.title,custom_trans.title,operation history,equalizer,takana',
     'track should be above settings and plugin entries')
 
 local scrollY, setCalls = 0, 0
-function Nui:windowGetScroll() return 0, scrollY end
-function Nui:windowSetScroll(_, y) scrollY = y; setCalls = setCalls + 1 end
+function Nui:groupGetScroll(name)
+    assert(name == 'filtered-tracks')
+    return 0, scrollY
+end
+function Nui:groupSetScroll(name, _, y)
+    assert(name == 'filtered-tracks')
+    scrollY = y
+    setCalls = setCalls + 1
+end
 
 local trackPage = require('src.objects.sidebar.track')
 trackPage:Nui()
+trackPage.listBounds = {x=1235,y=302,w=335,h=575}
+trackPage:NuiList()
+mouse.y = 265
+trackPage:wheelmoved(0,-1)
+assert(not trackPage.pendingWheel,'wheel above fixed inputs moved the list')
+mouse.y = 400
+trackPage:applyPendingWheel()
 trackPage:wheelmoved(0, -1)
-trackPage:Nui()
+trackPage:applyPendingWheel()
 assert(scrollY == trackPage.layout.uiH and setCalls == 1,
     'wheel down should advance the track list by one track')
 
 -- Nuklear 已经自行滚动时，不叠加第二次滚动。
 trackPage:wheelmoved(0, -1)
 scrollY = 150
-trackPage:Nui()
+trackPage:applyPendingWheel()
 assert(scrollY == 150 and setCalls == 1, 'native scroll should not be doubled')
 
 trackPage:wheelmoved(0, 1)
-trackPage:Nui()
+trackPage:applyPendingWheel()
 assert(scrollY == 150 - trackPage.layout.uiH, 'wheel up should move toward the beginning')
 
 trackPage.comboPopup = {x = 1400, y = 300, w = 150, h = 100}

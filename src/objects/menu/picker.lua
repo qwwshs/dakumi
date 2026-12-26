@@ -1,20 +1,61 @@
--- 曲库音频选择器。只读浏览，选择文件后与拖入音频共用一个导入流程。
+-- 曲库音频与谱面共用系统选择器，选中文件后走原有拖入流程。
 local uiView = require 'src.objects.workspace'
 local box = require('config.layouts.menu').picker
+local dialog = require 'src.utils.audioDialog'
 local picker = {}
-local formats = {mp3=true, ogg=true, wav=true}
+local plugins = require 'src.utils.plugin'
+
+-- 导入插件可声明扩展名供选择器过滤，实际读取仍由导入服务审核。
+local function extensions(chart)
+    if not chart then return {'mp3','ogg','wav'} end
+    local list = {'json','d3'}
+    local seen = {json=true,d3=true}
+    for _, name in ipairs(plugins:getPluginNames()) do
+        local plugin = plugins:getPlugin(name)
+        if plugin.type == 'import' and type(plugin.extensions) == 'table' then
+            for _, ext in ipairs(plugin.extensions) do
+                if type(ext) == 'string' and ext:match('^[a-zA-Z0-9]+$') and not seen[ext:lower()] then
+                    seen[ext:lower()] = true
+                    list[#list+1] = ext:lower()
+                end
+            end
+        end
+    end
+    return list
+end
 
 local function join(path, name)
     return path:gsub('/$','') .. '/' .. name
 end
 
-function picker:open(path)
+function picker:import(file)
+    if not self.formats[getFileExtension(file)] then return messageBox:add('import_failed') end
+    menu:filedropped(nativefs.newFile(file))
+end
+
+function picker:open(kind)
+    local chart = kind == 'chart'
+    local list = extensions(chart)
+    self.title = i18n:get(chart and 'import chart' or 'import audio')
+    self.formats = {}
+    for _, ext in ipairs(list) do self.formats[ext] = true end
+    self.caption = self.title .. '    /    ' .. table.concat(list,'   '):upper()
+    local ok, handled, path = pcall(dialog.open, self.title, list)
+    if ok and handled then
+        if path then self:import(path) end
+        return
+    end
+    if not ok then log('file dialog: '..tostring(handled)) end
+    self:browse()
+end
+
+function picker:browse(path)
     self.path = (path or self.path or nativefs.getWorkingDirectory()):gsub('\\','/')
     self.input = {value = self.path}
     self.entries = {}
     self.drives = nativefs.getDriveList()
     for _, item in ipairs(nativefs.getDirectoryItemsInfo(self.path)) do
-        if item.type == 'directory' or formats[getFileExtension(item.name)] then
+        if item.type == 'directory' or self.formats[getFileExtension(item.name)] then
             self.entries[#self.entries+1] = item
         end
     end
@@ -29,7 +70,7 @@ function picker:update()
     local nextDir, file
     if Nui:windowBegin('audio_picker',box.x,box.y,box.w,box.h,'border') then
         Nui:layoutRow('dynamic',38,{0.82,0.18})
-        Nui:label(i18n:get('import audio') .. '    /    MP3   OGG   WAV')
+        Nui:label(self.caption)
         if Nui:button(i18n:get('cancel')) then uiView.modal = false end
         Nui:layoutRow('dynamic',36,{0.15,0.69,0.16})
         if Nui:button(i18n:get('parent folder')) then
@@ -57,10 +98,10 @@ function picker:update()
         end
     end
     Nui:windowEnd()
-    if nextDir and nextDir ~= '' then self:open(nextDir) end
+    if nextDir and nextDir ~= '' then self:browse(nextDir) end
     if file then
         uiView.modal = false
-        menu:filedropped(nativefs.newFile(file))
+        self:import(file)
     end
 end
 

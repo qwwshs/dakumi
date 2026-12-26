@@ -47,7 +47,7 @@ end
 
 local function readChart(path)
     local ok, data = pcall(function()
-        local source = nativefs.read(path) or ''
+        local source = (nativefs.read(path) or ''):gsub('^\239\187\191', '')
         local value, pos, err = dkjson.decode(source)
         if err or type(value) ~= 'table' or source:sub(pos):find('%S') then return end
         if value.bpm_list and value.bpm_list[1] and type(value.bpm_list[1]) ~= 'table' then return end
@@ -266,6 +266,13 @@ function menu:filedropped(file) -- 文件拖入
             content = ChartService:encodeJson()
         end
         local path = dir..name
+        -- 谱面导入为新难度，同名文件按导入插件的规则追加下划线，保留原谱。
+        if not background then
+            while nativefs.getInfo(path) do
+                stem = stem..'_'
+                path = dir..stem..'.json'
+            end
+        end
         if not nativefs.write(path, content) then return messageBox:add('import_failed') end
         if not background then selected = path end
     end

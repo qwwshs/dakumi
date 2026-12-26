@@ -1,4 +1,4 @@
--- 工作区绘图工具。曲库按实际显示范围登记点击区域，编辑输入沿用 Nuklear。
+-- 工作区绘图工具。曲库与全屏预览共用按钮，编辑工具栏沿用 Nuklear。
 local ui = {buttons = {}}
 local input = require 'src.utils.input'
 local Theme = require 'src.services.themeService'
@@ -78,20 +78,20 @@ function ui.icon(name, x, y, color, size)
     love.graphics.setColor(color)
     love.graphics.setLineWidth(1.7)
     love.graphics.setLineJoin('bevel')
-    icons[name]()
+    icons[name](size or 20)
     love.graphics.pop()
 end
 
 function ui.brand(x, y)
-    ui.icon('logo', x + 15, y, c.accent, 30)
-    ui.text('Dakumi', x + 38, y, c.text, FONT.brand)
+    ui.icon('logo', x + 16, y, c.accent, 32)
+    ui.text('Dakumi', x + 40, y, c.text, FONT.brand)
 end
 
 function ui.begin()
     ui.buttons, ui.hint = {}, nil
 end
 
--- 控件点击由曲库场景收到的按下、释放事件配对处理。
+-- 只登记当前帧的控件。按绘制顺序从上到下命中，松开时仅触发按下的控件。
 function ui.target(x, y, w, h, action, hint, drag)
     if not action and not drag then return false end
     local item = {x=x, y=y, w=w, h=h, action=action, drag=drag}

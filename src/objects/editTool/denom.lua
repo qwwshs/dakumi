@@ -38,7 +38,7 @@ end
 function denom:wheelmovedInPlay(x, y)
     --beat更改
     local temp = settings.contact_roller     --临时数值
-    if input('accelerate') then
+    if input('accelerate') or require('src.utils.editState').fastScroll then
         temp = temp * 4
     end
     if y > 0 then

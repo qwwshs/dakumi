@@ -2,7 +2,9 @@ local AudioService = require('src.services.audioService')
 --edit区域渲染
 local ChartService = require("src.services.chartService")
 local CoordinateService = require("src.services.coordinateService")
-local NoteSkin = require 'src.objects.play.editorSkin'
+local NoteSkin = require 'src.services.noteSkin'
+local EventSkin = require 'src.objects.play.editorSkin'
+local grid = require 'src.objects.play.denomPlay'
 local draw = require 'src.objects.workspace'
 local ThemeService = require("src.services.themeService")
 local Spectrogram = require("src.services.spectrogramService")
@@ -254,12 +256,13 @@ function demoInEdit:draw(pos, istrack)
         -- 标签页窗口：内容、裁剪与不可编辑遮罩由实例绘制；顶部数值条由 tabs 用 Nuklear 绘制。
         local ly = tabs.layout
         local wx = self.x
-        if wx >= play.layout.x + play.layout.w or wx + ly.tabW <= play.layout.x then
+        local left = math.max(ly.gutter,wx)
+        if wx >= play.layout.x + play.layout.w or wx + ly.tabW <= left then
             return -- 完全在 play 区域外（滚动/拖出）则不绘制
         end
-        local w = math.min(ly.tabW, play.layout.x + play.layout.w - wx)
+        local right = math.min(wx+ly.tabW, play.layout.x + play.layout.w)
         love.graphics.push('all')
-        draw.clip(math.max(0,wx), ly.region.y, math.min(w,w+wx), ly.region.h)
+        draw.clip(left, ly.region.y, right-left, ly.region.h)
         self:drawEditContent(wx, tabs:getTabTrack(self.tab))
         -- 不可编辑轨道覆盖 0.5 透明黑遮罩
         for k = 1, 5 do
@@ -290,7 +293,7 @@ function demoInEdit:drawEditContent(pos, istrack)
         love.graphics.setColor(canvasColor or (settings.theme=='light' and {0.13,0.16,0.22,1} or draw.colors.base))
         love.graphics.rectangle('fill', pos, self.layout.y, self.layout.w, self.layout.h)
     end
-    if self.tabbed then require('src.objects.play.denomPlay'):draw() end
+    grid:drawLines(pos, self.layout.w, 1)
     local interval = self.layout.interval
     local track_y, track_w, track_h = self.layout.y, self.layout.w, self.layout.h
     local note_h = settings.note_height --25 * denom.scale
@@ -308,12 +311,15 @@ function demoInEdit:drawEditContent(pos, istrack)
         self:drawSample(pos, istrack)
     end
 
-    love.graphics.setColor(play.colors.lane)
-    for i = 0, #trackSequence do
-        love.graphics.rectangle("fill", pos + interval*i, track_y, 1, track_h)
+    love.graphics.setColor(1, 1, 1, 0.4)
+    for i = 1, #trackSequence do
+        love.graphics.rectangle("line", pos + interval * (i-1), track_y, interval, track_h)
     end
-    love.graphics.setColor(ThemeService:judgeColor(settings.theme, 'edit') or play.colors.judge)
-    love.graphics.rectangle("fill", pos, settings.judge_line_y, track_w, 2)
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.rectangle("fill", pos, track_y, 3, track_h)
+    love.graphics.rectangle("fill", pos + track_w - 3, track_y, 3, track_h)
+    love.graphics.setColor(ThemeService:judgeColor(settings.theme, 'edit') or play.colors.white)
+    love.graphics.rectangle("line", pos, settings.judge_line_y, track_w, 10)
     love.graphics.setColor(1, 1, 1)
     --note(edit区域渲染)
     -- 只有谱面、轨道和可见范围均未改变且时间向前时才能复用下标。
@@ -423,7 +429,7 @@ function demoInEdit:drawEditContent(pos, istrack)
                     love.graphics.printf(e:getEventGroup() ~= '' and e:getEventGroup() or
                         i18n:get('event_group.none'), trackleft.x, y2, interval * 4, 'center')
                 else
-                    NoteSkin.event(self, e, x_pos, interval, y, y2, x_offset, event_scale)
+                    EventSkin.event(self, e, x_pos, interval, y, y2, x_offset, event_scale)
                 end
             elseif y < -note_h then
                 break
