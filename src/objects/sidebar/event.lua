@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local selectBox = require 'src.ui.select'
 local TimeOffsetField = require('src.objects.timeOffsetField')
@@ -81,7 +82,7 @@ function Gevent:to(event_index)
 end
 
 function Gevent:transTypeIsBezier()
-    Nui:label(i18n:get("trans"))
+    S.label(i18n:get("trans"))
     ui:edit('field',self.transv)
     local changed = widgets.slider(1,self.bezier_index,#self.bezier,1)
     if changed then
@@ -92,7 +93,7 @@ function Gevent:transTypeIsBezier()
         self.transv.value = table.concat(self.bezier[self.bezier_index.value],',')
     end
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.trans.cols)
+    S.row(self.layout.uiH, self.layout.trans.cols)
 
     if ui:imageButton(isImage.add) then
         self.bezier_index.value = math.min(self.bezier_index.value + 1,#self.bezier)
@@ -103,10 +104,9 @@ function Gevent:transTypeIsBezier()
         transIndex.bezier = self.bezier_index.value
     end
 
-    local x = self.layout.transFunc.x or 0
-    local y = self.layout.transFunc.y or 0
-    local w = self.layout.transFunc.w or 0
-    local h = self.layout.transFunc.h or 0
+    S.row(math.max(80,math.min(S.current.w-8,S.remaining()-8)),1)
+    local x,y,w,h=S.next()
+    w,h=w-4,h-4
     local istrans = {}
     local bezier_y
     local bezier_y_end
@@ -121,19 +121,19 @@ function Gevent:transTypeIsBezier()
     for i = 1,100 do --曲线绘制
         bezier_y = bezier(1,100,y + h,y,istrans,i) or 0
         bezier_y_end = bezier(1,100,y + h,y,istrans,i + 1) or 0
-        Nui:line(w/100 * i +x,bezier_y,w/100 * (i+1) +x,bezier_y_end)
+        S:line(w/100 * i +x,bezier_y,w/100 * (i+1) +x,bezier_y_end)
     end
     --当前的bezier
     love.graphics.setColor(curveColor,curveColor,curveColor,0.5)
     for i = 1,100 do --曲线绘制
         bezier_y = bezier(1,100,y + h,y,self.bezier[self.bezier_index.value],i) or 0
         bezier_y_end = bezier(1,100,y + h,y,self.bezier[self.bezier_index.value],i + 1) or 0
-        Nui:line(w/100 * i +x,bezier_y,w/100 * (i+1) +x,bezier_y_end)
+        S:line(w/100 * i +x,bezier_y,w/100 * (i+1) +x,bezier_y_end)
     end
     --底线
-    Nui:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
+    S:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
     --侧线
-    Nui:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
+    S:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
     love.graphics.setColor(oldR,oldG,oldB,oldA)
 end
 
@@ -142,7 +142,7 @@ function Gevent:transTypeIsEasings()
     self.transv.value = tostring(self.easings_index.value)
     transIndex.easings = self.easings_index.value
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.trans.cols)
+    S.row(self.layout.uiH, self.layout.trans.cols)
 
     if ui:imageButton(isImage.add) then
         self.easings_index.value = math.min(self.easings_index.value + 1,#easings)
@@ -155,10 +155,9 @@ function Gevent:transTypeIsEasings()
         transIndex.easings = self.easings_index.value
     end
 
-    local x = self.layout.transFunc.x or 0
-    local y = self.layout.transFunc.y or 0
-    local w = self.layout.transFunc.w or 0
-    local h = self.layout.transFunc.h or 0
+    S.row(math.max(80,math.min(S.current.w-8,S.remaining()-8)),1)
+    local x,y,w,h=S.next()
+    w,h=w-4,h-4
     local istrans = self.easings_index
     local easings_y
     local easings_y_end
@@ -168,26 +167,26 @@ function Gevent:transTypeIsEasings()
     for i = 1,100 do --曲线绘制
         easings_y = (y+h - h*easings[self.easings_index.value](i/100)) or 0
         easings_y_end = (y+h - h*easings[self.easings_index.value]((i + 1)/100)) or 0
-        Nui:line(w/100 * i +x,easings_y,w/100 * (i+1) +x,easings_y_end)
+        S:line(w/100 * i +x,easings_y,w/100 * (i+1) +x,easings_y_end)
     end
     --底线
-    Nui:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
+    S:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
     --侧线
-    Nui:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
+    S:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
     love.graphics.setColor(oldR,oldG,oldB,oldA)
 
 end
 
 function Gevent:Nui()
     self.timeOffsetV:draw(self.layout.uiH)
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:label(i18n:get("from"))
+    S.row(self.layout.uiH, self.layout.cols)
+    S.label(i18n:get("from"))
     ui:edit('field',self.fromv)
     if widgets.button(i18n:get("same_as_below")) then --同下
         self.fromv.value = self.tov.value
     end
 
-    Nui:label(i18n:get("to"))
+    S.label(i18n:get("to"))
     ui:edit('field',self.tov)
     if widgets.button(i18n:get("ditto")) then --同上
         self.tov.value = self.fromv.value
@@ -197,20 +196,20 @@ function Gevent:Nui()
         local names = ChartService:getEventGroupNames()
         local choices = {i18n:get('event_group.none')}
         for _, name in ipairs(names) do choices[#choices + 1] = name end
-        Nui:layoutRow('dynamic', self.layout.uiH, 2)
-        Nui:label(i18n:get('event_group.reference'))
+        S.row(self.layout.uiH, 2)
+        S.label(i18n:get('event_group.reference'))
         if selectBox.value(self.groupChoice, choices) then
             self.groupNameV.value = names[self.groupChoice.value - 1] or ''
         end
-        Nui:label(i18n:get('event_group.name'))
+        S.label(i18n:get('event_group.name'))
         ui:edit('field', self.groupNameV)
         widgets.checkbox(i18n:get('event_group.flip_h'), self.flipH)
         widgets.checkbox(i18n:get('event_group.flip_v'), self.flipV)
         return
     end
     
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.trans.cols)
-    Nui:label(i18n:get("trans_type"))
+    S.row(self.layout.uiH, self.layout.trans.cols)
+    S.label(i18n:get("trans_type"))
     if selectBox.value(self.transType,{'bezier','easings',i18n:get('custom_trans.title')}) then
         if self.transType.value == 1 then
             self.transv.value = table.concat(Incoming_event:getTransData(), ",")
@@ -221,7 +220,7 @@ function Gevent:Nui()
     end
 
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.trans.cols)
+    S.row(self.layout.uiH, self.layout.trans.cols)
     if self.transType.value == 1 then
         self:transTypeIsBezier()
     elseif self.transType.value == 2 then
@@ -234,7 +233,7 @@ function Gevent:Nui()
             choices[#choices+1]=name
             if name==self.customName.value then self.customChoice.value=i+1 end
         end
-        Nui:label(i18n:get('custom_trans.name'))
+        S.label(i18n:get('custom_trans.name'))
         if selectBox.value(self.customChoice,choices) then self.customName.value=names[self.customChoice.value-1] or '' end
         ui:edit('field',self.customName)
     end

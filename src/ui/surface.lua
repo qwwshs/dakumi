@@ -12,6 +12,7 @@ function S.color(v)
 end
 function S.reset()
     S.count=0
+    S.modalStart=nil
     for i=#S.panels,1,-1 do S.panels[i]=nil end
 end
 function S.emit(fn,...)
@@ -24,13 +25,16 @@ function S.emit(fn,...)
     for i=n+1,cmd.n or 0 do cmd[i]=nil end
     cmd.n=n
 end
-function S.render()
+function S.render(modal)
+    if modal and not S.modalStart then return end
     local draw=require 'src.objects.workspace'
     local g=love.graphics
     g.push('all')
     local sx,sy,sw,sh=g.getScissor()
     local last
-    for i=1,S.count do
+    local first=modal and S.modalStart or 1
+    local lastIndex=not modal and S.modalStart and S.modalStart-1 or S.count
+    for i=first,lastIndex do
         local cmd=S.commands[i]
         if last~=cmd.clip then
             if sx then g.setScissor(sx,sy,sw,sh) else g.setScissor() end
@@ -44,7 +48,11 @@ function S.render()
 end
 function S.begin(name,r,o)
     o=o or {}
-    if S.current then stack[#stack+1]=S.current end
+    if S.current then
+        -- 嵌套列表有独立的输入宿主。Nuklear 同一时刻只能有一个活动窗口。
+        if S.current.host then require('src.ui.native').finish(S.current) end
+        stack[#stack+1]=S.current
+    end
     local px,py=o.px or 0,o.py or 0
     local offset=o.scroll and S.scroll[name] or 0
     local p={name=name,x=r.x+px,y=r.y+py-offset,w=r.w-2*px-(o.scroll and 12 or 0),

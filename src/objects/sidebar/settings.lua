@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local draw = require 'src.objects.workspace'
 local selectBox = require 'src.ui.select'
@@ -105,16 +106,16 @@ local function syncSpectrogramField(v)
 end
 
 local function drawKeybindings(self)
-    Nui:layoutRow('dynamic', 28, 1)
+    S.row(28, 1)
     if widgets.button(i18n:get(self.keybindingsExpanded and 'keybind.collapse' or 'keybind.expand')) then
         self.keybindingsExpanded = not self.keybindingsExpanded
     end
     if self.keybindingsExpanded then
         for _, action in ipairs(input:getBindingNames()) do
-            Nui:layoutRow('dynamic', 27, {0.55, 0.45})
+            S.row(27, {0.55, 0.45})
             local labelKey = 'keybind.action.' .. action
             local label = i18n:get(labelKey)
-            Nui:label(label == labelKey and action or label)
+            S.label(label == labelKey and action or label)
             if widgets.button(KeyCapture:format(input:getBinding(action))) then
                 KeyCapture:begin(action)
             end
@@ -123,13 +124,13 @@ local function drawKeybindings(self)
 end
 
 function Gsettings:Nui()
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+    S.row(self.layout.uiH, self.layout.cols)
     for i, v in ipairs(self.setting_type) do
         local spectral = v[1] == 'spectrogram' or v[1]:match('^spectrogram_')
         if spectral then syncSpectrogramField(v) end
         if not v[1]:match('^spectrogram_') or settings.spectrogram == 1 then
             if v[1] ~= "" then
-                Nui:label(i18n:get(v[1]))
+                S.label(i18n:get(v[1]))
             end
             if v[2] == "edit" then
                 ui:edit('field', v)
@@ -162,15 +163,16 @@ function Gsettings:Nui()
 
             elseif v[2] == 'keybindings' then
                 drawKeybindings(self)
-                Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+                S.row(self.layout.uiH, self.layout.cols)
             elseif v[2] == "separator" then
                 -- 获取当前widget的边界
-                Nui:layoutRow('dynamic', 1, 1)
-                local x, y, width, height = Nui:widgetBounds()
+                S.row(1, 1)
+                local x, y, width, height = S.bounds()
                 -- 绘制水平线
                 local edge=draw.hex(draw.colors.edge)
-                Nui:rectMultiColor(x,y,width,1,edge,edge,edge,edge)
-                Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+                S.fill(x,y,width,1,edge)
+                S.next()
+                S.row(self.layout.uiH, self.layout.cols)
             end
             if spectral then
                 local value = v.value
@@ -207,25 +209,24 @@ end
 -- 侧边栏窗口结束后绘制小窗口，使录入提示保持在最上层。
 function Gsettings:NuiNext()
     if not KeyCapture:isActive() then return end
-    local width, height = 370, 170
-    local x, y = math.floor((WINDOW.w - width) / 2), math.floor((WINDOW.h - height) / 2)
-    local opened = Nui:windowBegin('keybinding-capture', i18n:get('keybind.capture_title'),
-        x, y, width, height, 'border', 'title')
-    if opened then
-        Nui:layoutRow('dynamic', 26, 1)
-        Nui:label(i18n:get('keybind.capture_instruction'))
-        Nui:label(KeyCapture:getDisplay() ~= '' and KeyCapture:getDisplay() or
-            i18n:get('keybind.waiting'))
-        Nui:label(KeyCapture:isReady() and i18n:get('keybind.ready') or
-            i18n:get('keybind.release_hint'))
-        if KeyCapture.error then Nui:label(i18n:get('keybind.save_failed')) end
-        Nui:layoutRow('dynamic', 30, 2)
-        if widgets.button(i18n:get('keybind.confirm')) and KeyCapture:isReady() then
-            KeyCapture:confirm()
-        end
-        if widgets.button(i18n:get('keybind.cancel')) then KeyCapture:cancel() end
-    end
-    Nui:windowEnd()
+    local width=math.min(420,WINDOW.w-32)
+    local height=KeyCapture.error and 228 or 196
+    local box={x=(WINDOW.w-width)/2,y=(WINDOW.h-height)/2,w=width,h=height}
+    S.modalStart=S.count+1
+    S.fill(0,0,WINDOW.w,WINDOW.h,{0,0,0,0.45})
+    S.begin('keybinding-capture',box,{layer=require('src.ui.controls').layer.modal,
+        px=16,py=12,border=draw.colors.edge,fill=draw.colors.panel})
+    S.row(28,1)
+    S.label(i18n:get('keybind.capture_title'),'left',draw.colors.accent)
+    S.row(26,1)
+    S.label(i18n:get('keybind.capture_instruction'))
+    S.label(KeyCapture:getDisplay() ~= '' and KeyCapture:getDisplay() or i18n:get('keybind.waiting'))
+    S.label(KeyCapture:isReady() and i18n:get('keybind.ready') or i18n:get('keybind.release_hint'))
+    if KeyCapture.error then S.label(i18n:get('keybind.save_failed')) end
+    S.row(30,2)
+    if widgets.button(i18n:get('keybind.confirm'),nil,'primary') and KeyCapture:isReady() then KeyCapture:confirm() end
+    if widgets.button(i18n:get('keybind.cancel')) then KeyCapture:cancel() end
+    S.finish()
 end
 
 return Gsettings

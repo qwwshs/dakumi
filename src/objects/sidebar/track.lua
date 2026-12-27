@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 -- 轨道列表与筛选界面
 local ChartService = require('src.services.chartService')
@@ -38,15 +39,7 @@ local function trim(value)
     return tostring(value or ''):match('^%s*(.-)%s*$')
 end
 
-local function contains(bounds, x, y)
-    return bounds and x >= bounds.x and x <= bounds.x + bounds.w and
-        y >= bounds.y and y <= bounds.y + bounds.h
-end
-
--- 记录下拉框及弹出列表的实际范围，避免同一次滚轮又滚动轨道列表。
-function Gtrack:drawCombobox(id, state, items)
-    local x, y, w, h = Nui:widgetBounds()
-    self.comboHeaders[id] = {x = x, y = y, w = w, h = h}
+function Gtrack:drawCombobox(state,items)
     require('src.ui.select').value(state,items)
 end
 
@@ -82,40 +75,9 @@ function Gtrack:matches(trackId, position, name)
     return true
 end
 
--- 列表子窗口通常自行处理滚轮；若 Nuklear 没有移动滚动条，下帧补一次。
-function Gtrack:wheelmoved(x, y)
-    if sidebar.displayed_content ~= 'track' or y == 0 then return end
-    if not contains(self.listBounds, mouse.x, mouse.y) then return end
-    if contains(self.comboPopup, mouse.x, mouse.y) then return end
-    for _, combo in pairs(self.comboHeaders or {}) do
-        if contains(combo, mouse.x, mouse.y) then return end
-    end
-
-    if not self.pendingWheel or self.pendingWheel == 0 then
-        self.wheelStartScroll = self.lastScrollY
-    end
-    self.pendingWheel = (self.pendingWheel or 0) + y
-end
-
-function Gtrack:applyPendingWheel()
-    local scrollX, scrollY = Nui:groupGetScroll(self.listName)
-    if self.pendingWheel ~= nil then
-        if self.pendingWheel ~= 0 and
-            (self.wheelStartScroll == nil or math.abs(scrollY - self.wheelStartScroll) < 0.01) then
-            -- 每格约为一条轨道的高度，向下滚动时增加纵向滚动值。
-            scrollY = math.max(0, scrollY - self.pendingWheel * self.layout.uiH)
-            Nui:groupSetScroll(self.listName, scrollX, scrollY)
-        end
-        self.pendingWheel = nil
-        self.wheelStartScroll = nil
-    end
-    local _, actualY = Nui:groupGetScroll(self.listName)
-    self.lastScrollY = actualY
-end
-
 function Gtrack:Nui()
-    Nui:layoutRow('dynamic', 32, {0.45, 0.55})
-    Nui:label(i18n:get('track_filter.current') .. ': ' .. tostring(track.track))
+    S.row(32, {0.45, 0.55})
+    S.label(i18n:get('track_filter.current') .. ': ' .. tostring(track.track))
     if widgets.button(i18n:get('track_filter.edit_current')) then
         sidebar:to('track edit', track.track)
         return
@@ -129,7 +91,7 @@ function Gtrack:NuiList()
     local allTrack = fTrack:track_get_all_track()
     local allTrackPos = play:get_all_track_pos() or {}
 
-    Nui:layoutRow('dynamic', layout.uiH, {0.78, 0.22})
+    S.row(layout.uiH, {0.78, 0.22})
     local byName = self.turnOnFilter.value and self.filterMode.value==2
     local empty={x=0,w=0}
     for _, trackId in ipairs(allTrack) do
@@ -137,10 +99,10 @@ function Gtrack:NuiList()
         local position = allTrackPos[trackId] or empty
         if self:matches(trackId, position, name) then
             -- 保持宿主的滚动高度，屏幕外的行只推进布局，不格式化文本或注册按钮。
-            local _,y,_,h=Nui:widgetBounds()
+            local _,y,_,h=S.bounds()
             if self.listBounds and (y+h<=self.listBounds.y or y>=self.listBounds.y+self.listBounds.h) then
-                Nui:label('')
-                Nui:label('')
+                S.label('')
+                S.label('')
                 goto nextTrack
             end
             if not byName then name=ChartService:getTrackField(trackId,'name') end
@@ -148,7 +110,7 @@ function Gtrack:NuiList()
             if name and name ~= '' then label = label..'   '..name end
             if trackId == track.track then label = '•  '..label end
             if widgets.button(label,'select.'..trackId) then track:to('track', trackId) end
-            if Nui:widgetIsHovered() then Nui:tooltip(label..'   '..tostring(ChartService:getTrackField(trackId,'type') or '')) end
+
             if widgets.button(i18n:get('edit'),'edit.'..trackId) then
                 sidebar:to('track edit', trackId)
                 break
@@ -160,48 +122,46 @@ end
 
 function Gtrack:drawFilter()
     local layout = self.layout.range
-    self.comboHeaders = {}
-    self.comboPopup = nil
-    Nui:layoutRow('dynamic', layout.uiH, 1)
+    S.row(layout.uiH, 1)
     if widgets.button(i18n:get('track_filter.title')) then
         self.filterExpanded = not self.filterExpanded
     end
     if self.filterExpanded then
-        Nui:layoutRow('dynamic', layout.uiH, 1)
+        S.row(layout.uiH, 1)
         widgets.checkbox(i18n:get('Filter'), self.turnOnFilter)
-        self:drawCombobox('mode', self.filterMode, {
+        self:drawCombobox(self.filterMode, {
             i18n:get('track_filter.position'),
             i18n:get('track_filter.name'),
             i18n:get('track_filter.setting'),
         })
 
         if self.filterMode.value == 1 then
-            Nui:layoutRow('dynamic', layout.uiH, {0.2, 0.4, 0.4})
-            Nui:label('')
-            Nui:label(i18n:get('track_filter.from'))
-            Nui:label(i18n:get('track_filter.to'))
-            Nui:label('x')
+            S.row(layout.uiH, {0.2, 0.4, 0.4})
+            S.label('')
+            S.label(i18n:get('track_filter.from'))
+            S.label(i18n:get('track_filter.to'))
+            S.label('x')
             ui:edit('field', self.range.x.from)
             ui:edit('field', self.range.x.to)
-            Nui:label('w')
+            S.label('w')
             ui:edit('field', self.range.w.from)
             ui:edit('field', self.range.w.to)
         elseif self.filterMode.value == 2 then
-            Nui:layoutRow('dynamic', layout.uiH, {0.27, 0.73})
-            Nui:label(i18n:get('track_filter.name'))
+            S.row(layout.uiH, {0.27, 0.73})
+            S.label(i18n:get('track_filter.name'))
             ui:edit('field', self.nameQuery)
         else
             local names = {}
             for i, field in ipairs(settingFields) do
                 names[i] = i18n:get('track_filter.field.' .. field.key)
             end
-            Nui:layoutRow('dynamic', layout.uiH, 1)
-            self:drawCombobox('setting', self.settingIndex, names)
+            S.row(layout.uiH, 1)
+            self:drawCombobox(self.settingIndex, names)
             local field = settingFields[self.settingIndex.value] or settingFields[1]
-            Nui:layoutRow('dynamic', layout.uiH, {0.27, 0.73})
-            Nui:label(i18n:get('track_filter.value'))
+            S.row(layout.uiH, {0.27, 0.73})
+            S.label(i18n:get('track_filter.value'))
             if field.switch then
-                self:drawCombobox('switch', self.switchValue, {
+                self:drawCombobox(self.switchValue, {
                     i18n:get('track_filter.off'), i18n:get('track_filter.on'),
                 })
             else

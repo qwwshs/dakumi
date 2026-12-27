@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local selectBox = require 'src.ui.select'
 --编辑track属性
@@ -57,64 +58,64 @@ function GtrackEdit:to(istrack)
     end
 end
 function GtrackEdit:Nui()
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:label("track:"..self.track)
+    S.row(self.layout.uiH, self.layout.cols)
+    S.label("track:"..self.track)
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+    S.row(self.layout.uiH, self.layout.cols)
 
-    Nui:label(i18n:get('track_name'))
+    S.label(i18n:get('track_name'))
     ui:edit('field', self.trackName)
 
-    Nui:layoutRow('dynamic', self.layout.start_uiH, 1)
-    Nui:label(i18n:get('track_start_values'))
-    Nui:layoutRow('dynamic', self.layout.start_uiH, self.layout.cols)
+    S.row(self.layout.start_uiH, 1)
+    S.label(i18n:get('track_start_values'))
+    S.row(self.layout.start_uiH, self.layout.cols)
     for _, field in ipairs(startFields) do
-        Nui:label(field)
+        S.label(field)
         ui:edit('field', self.startValues[field])
     end
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+    S.row(self.layout.uiH, self.layout.cols)
     widgets.checkbox(i18n:get('do_not_hide'), self.w0thenShow)
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:label(i18n:get('parent'))
+    S.row(self.layout.uiH, self.layout.cols)
+    S.label(i18n:get('parent'))
     ui:edit('field', self.parentTrack)
     
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+    S.row(self.layout.uiH, self.layout.cols)
     widgets.checkbox(i18n:get('Scale with parent'), self.scale_with_parent)
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:label(i18n:get('zindex'))
+    S.row(self.layout.uiH, self.layout.cols)
+    S.label(i18n:get('zindex'))
     ui:edit('field', self.zindex)
     
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:label(i18n:get('boundary_type'))
+    S.row(self.layout.uiH, self.layout.cols)
+    S.label(i18n:get('boundary_type'))
     selectBox.value(self.boundary_type, self.boundary_type.items)
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
-        Nui:layoutRow('dynamic', self.layout.uiH, 4)
+        S.row(self.layout.uiH, 4)
     else
-        Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+        S.row(self.layout.uiH, self.layout.cols)
     end
 
-    Nui:label(i18n:get('left_boundary'))
+    S.label(i18n:get('left_boundary'))
     ui:edit('field', self.left_boundary)
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
-        Nui:label(i18n:get('reference'))
+        S.label(i18n:get('reference'))
         selectBox.value(self.left_reference, self.left_reference.items)
     end
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
-        Nui:layoutRow('dynamic', self.layout.uiH, 4)
+        S.row(self.layout.uiH, 4)
     else
-        Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+        S.row(self.layout.uiH, self.layout.cols)
     end
-    Nui:label(i18n:get('right_boundary'))
+    S.label(i18n:get('right_boundary'))
     ui:edit('field', self.right_boundary)
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
-        Nui:label(i18n:get('reference'))
+        S.label(i18n:get('reference'))
         selectBox.value(self.right_reference, self.right_reference.items)
     end
 

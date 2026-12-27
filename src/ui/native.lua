@@ -23,6 +23,7 @@ function native.field(p,x,y,w,h,kind,model)
     return require('src.ui.textField').edit(kind,model)
 end
 function native.finish(p)
+    p.host=false
     if p.open then Nui:layoutSpaceEnd() end
     Nui:windowEnd()
     Nui:stylePop()

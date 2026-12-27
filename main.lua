@@ -216,6 +216,7 @@ function love.draw()
     surface.render()
     messageBox:draw()
     Nui:draw()
+    surface.render(true)
     overlay.draw()
     cursor:apply(mouse.cursor)
 end

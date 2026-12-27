@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 -- 音符与事件侧栏共用的偏移输入。空白关闭偏移，其他输入只允许有限正数。
 local TimeOffset = require('src.utils.timeOffset')
 local Field = {}
@@ -9,12 +10,12 @@ function Field:load(entity)
     self.error = nil
 end
 function Field:draw(height)
-    Nui:layoutRow('dynamic', height, 2)
-    Nui:label(i18n:get('time_offset'))
+    S.row(height, 2)
+    S.label(i18n:get('time_offset'))
     ui:edit('field', self)
     if self.error then
-        Nui:layoutRow('dynamic', height, 1)
-        Nui:label(i18n:get(self.error))
+        S.row(height, 1)
+        S.label(i18n:get(self.error))
     end
 end
 function Field:apply(entity, chart)

@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 -- 自定义过渡管理：选择定义后用多行 Lua 函数体编辑，保存时验证并写入撤销栈。
 local Chart=require('src.services.chartService')
@@ -22,26 +23,26 @@ function G:save()
 end
 function G:Nui()
     local h=sidebar.layout.uiH
-    Nui:layoutRow('dynamic',h,1)
+    S.row(h,1)
     if not self.selected then
-        Nui:label(i18n:get('custom_trans.list'))
+        S.label(i18n:get('custom_trans.list'))
         for _,name in ipairs(Chart:getCustomTransNames()) do
             if widgets.button(name) then self:select(name); return end
         end
     end
-    Nui:label(i18n:get('custom_trans.name'))
+    S.label(i18n:get('custom_trans.name'))
     ui:edit('field',self.name)
-    Nui:label(i18n:get('custom_trans.tip'))
-    Nui:layoutRow('dynamic',sidebar.layout.custom_trans.code_height,1)
-    local x,y,w,height=Nui:widgetBounds()
+    S.label(i18n:get('custom_trans.tip'))
+    S.row(sidebar.layout.custom_trans.code_height,1)
+    local x,y,w,height=S.bounds()
     self.codeBounds={x=x,y=y,w=w,h=height}
     self.codeState=ui:edit('box',self.source)
-    Nui:layoutRow('dynamic',h,2)
-    local x,y,w,height=Nui:widgetBounds()
+    S.row(h,2)
+    local x,y,w,height=S.bounds()
     self.saveBounds={x=x,y=y,w=w,h=height}
     if widgets.button(i18n:get('custom_trans.save')) then self:save() end
     if widgets.button(i18n:get('custom_trans.new')) then self:load() end
-    Nui:layoutRow('dynamic',h,1)
+    S.row(h,1)
     if self.selected then
         if widgets.button(i18n:get('custom_trans.delete')) then
             Chart:deleteCustomTrans(self.selected); self:load()
@@ -49,6 +50,6 @@ function G:Nui()
         if widgets.button(i18n:get('custom_trans.back')) then self:load() end
     end
     local err=self.error~='' and self.error or Custom.getError(self.selected)
-    if err then Nui:label(i18n:get('custom_trans.error')); Nui:label(tostring(err)) end
+    if err then S.label(i18n:get('custom_trans.error')); S.label(tostring(err)) end
 end
 return G

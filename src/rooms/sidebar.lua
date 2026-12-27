@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local sidebar = group:new('sidebar')
 local draw = require 'src.objects.workspace'
@@ -52,55 +53,40 @@ function sidebar:update(dt)
     local home = self.displayed_content == 'nil'
     local height = layout.h - layout.headerH
     if home then height = height - layout.links.button - 2*(layout.links.padding+layout.links.margin) end
-    Nui:stylePush({window={padding={x=14, y=10}, spacing={x=8,y=layout.rowGap}}})
-    local flags = g and g.NuiList and {'background'} or {'scrollbar','background'}
-    local opened = Nui:windowBegin('inspector-'..self.displayed_content,
-        layout.x+1, layout.y+layout.headerH, layout.w-1, height, unpack(flags))
-    if opened then
-        widgets.begin(self.displayed_content,{x=layout.x,y=layout.y+layout.headerH,w=layout.w,h=height})
-        if not home then
-            local hasAction = g and g.headerAction
-            Nui:layoutRow('dynamic', 30, hasAction and {0.30,0.36,0.34} or {0.30,0.70})
-            local back = widgets.button('<  '..i18n:get('break'))
-            if hasAction then
-                Nui:label('')
-                g:headerAction()
-            else
-                Nui:label('Esc', 'right')
-            end
-            if back or (not KeyCapture:isActive() and Nui:windowIsHovered()
-                and require('src.utils.input'):getUIKeyboard()['escape']) then
-                if not g.nowBreak or g:nowBreak() ~= false then
-                    self:to(g.breakroom or 'nil')
-                    g = self:getGroup(self.displayed_content)
-                end
-            end
+    local page=self.displayed_content
+    local area={x=layout.x+1,y=layout.y+layout.headerH,w=layout.w-1,h=height}
+    local panel=S.begin('inspector-'..page,area,{px=14,py=10,gap=layout.rowGap,
+        scroll=g and g.builtin and not g.NuiList and not home})
+    if not home then
+        local hasAction=g and g.headerAction
+        S.row(30,hasAction and {0.30,0.36,0.34} or {0.30,0.70})
+        local back=widgets.button('<  '..i18n:get('break'))
+        if hasAction then S.label(''); g:headerAction() else S.label('Esc','right') end
+        if back or (not KeyCapture:isActive() and draw.inside(area.x,area.y,area.w,area.h)
+            and require('src.utils.input'):getUIKeyboard()['escape']) then
+            if not g.nowBreak or g:nowBreak()~=false then self:to(g.breakroom or 'nil') end
         end
-        if g and g.Nui then
+    end
+    if g and g.Nui and self.displayed_content==page then
+        if g.builtin then
             g:Nui()
-            if g.NuiList and self:getGroup(self.displayed_content) == g then
-                -- 让列表占满固定表单下方的剩余空间，折叠筛选或切换条件时自动重算。
-                local _, top, _, h = Nui:windowGetContentRegion()
-                local _, nextY = Nui:widgetBounds()
-                Nui:layoutRow('dynamic', math.max(1, top+h-nextY-layout.rowGap), 1)
-                local x, y, w, listH = Nui:widgetBounds()
-                g.listBounds = {x=x,y=y,w=w,h=listH}
-                if Nui:groupBegin(g.listName, 'scrollbar', 'border') then
-                    widgets.begin(self.displayed_content..'.list',g.listBounds)
-                    g:NuiList()
-                    Nui:groupEnd()
-                end
-                if g.applyPendingWheel then g:applyPendingWheel() end
-            end
+        else
+            local region={x=panel.x,y=panel.y,w=panel.w,h=S.remaining()}
+            S.finish()
+            require('src.ui.native').plugin('plugin-'..page,region,1,function() g:Nui() end)
+            if g.NuiNext then g:NuiNext() end
+            return
+        end
+        if g.NuiList and self.displayed_content==page then
+            g.listBounds={x=panel.x,y=panel.y,w=panel.w,h=S.remaining()}
+            S.begin(g.listName,g.listBounds,{scroll=true,step=g.layout.uiH or 32,
+                px=4,py=4,gap=layout.rowGap,dx=4,border=draw.colors.edge})
+            g:NuiList()
+            S.finish()
         end
     end
-    widgets.finish()
-    Nui:windowEnd()
-    Nui:stylePop()
-
-    if opened and g and g.NuiNext and self:getGroup(self.displayed_content) == g then
-        g:NuiNext()
-    end
+    S.finish()
+    if g and g.NuiNext and self.displayed_content==page then g:NuiNext() end
 end
 
 function sidebar:draw()
@@ -153,5 +139,11 @@ sidebar:addGroup(require 'src.objects.sidebar.note')
 sidebar:addGroup(require 'src.objects.sidebar.events')
 sidebar:addGroup(require 'src.objects.sidebar.event_groups')
 sidebar:addGroup(require 'src.objects.sidebar.custom_trans')
+-- 内置面板使用自研布局。此后由插件注册的页面使用兼容宿主。
+for _,name in ipairs({'nil','track','track edit','settings','preference','chart info','event',
+    'note','events','event groups','custom transitions'}) do
+    local page=sidebar:getGroup(name)
+    if page then page.builtin=true end
+end
 require('src.objects.sidebar.chart_notifications')(sidebar, ChartService, require('src.utils.eventBus'))
 return sidebar
