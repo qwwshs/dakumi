@@ -142,7 +142,7 @@ function CoordinateService:getAllTrackIds()
 end
 
 --- 获取附近的栅栏位置
--- @treturn number 栅栏索引
+-- @treturn number 栅栏索引，左端为 0，右端为等分数
 function CoordinateService:getNearFence()
     local fTrack = require("src.utils.track")
     return fTrack:track_get_near_fence()

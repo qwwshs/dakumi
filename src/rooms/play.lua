@@ -147,7 +147,7 @@ function play:draw()
     if track.fence > 0 then
         local spacing = track_width/track.fence
         if math.abs(spacing) >= 2 then
-            for i = 1, track.fence-1 do
+            for i = 0, track.fence do
                 draw.box(self.colors.fence, math.floor(track_start_x + spacing*i), top, 1, WINDOW.h-top)
             end
         end

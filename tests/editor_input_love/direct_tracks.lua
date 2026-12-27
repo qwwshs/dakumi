@@ -25,6 +25,20 @@ return function(point)
     assert(track.track==2 and sidebar.displayed_content~='event')
     click(56,2)
     assert(track.track==1, '重叠轨道没有按鼠标所在拍轮选')
+    -- 模拟按住左键，从事件头拖到最左侧栅栏附近。
+    click(50,2)
+    local oldFence, held = track.fence, love.mouse.isDown
+    track:to('fence',10)
+    point(fTrack:to_play_track_x(20),Coord:toY(1))
+    love.mousepressed(mouse.x,mouse.y,1,false,1)
+    point(fTrack:to_play_track_x(1),Coord:toY(1))
+    love.mouse.isDown = function(button) return button==1 end
+    directEventEditing:update()
+    love.mouse.isDown = held
+    love.mousereleased(mouse.x,mouse.y,1,false,1)
+    assert(Chart:getEvent(1):getFrom()==0 and Coord:getNearFence()==0, '左侧栅栏未吸附')
+    sidebar:to('nil')
+    track:to('fence',oldFence)
     track:to('track',saved)
     Chart:setChart({bpm_list={{bpm=120,beat={0,0,1}}}})
     Chart:load()
