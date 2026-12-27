@@ -34,4 +34,9 @@ frame()
 ctx:release(500,500)
 frame()
 assert(volume.value==100)
+local widths=0
+local font={getWidth=function(_,s) widths=widths+1; return #s end}
+local workspace=require 'src.objects.workspace'
+for i=1,1000 do assert(workspace.fit(font,'count',100)=='count') end
+assert(widths==1)
 print('PASS: clipped buttons, release queue, checkbox and slider capture')

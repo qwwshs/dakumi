@@ -1,4 +1,5 @@
 local widgets = require 'src.ui.widgets'
+local draw = require 'src.objects.workspace'
 local selectBox = require 'src.ui.select'
 -- 读取设置文件
 local SpectrogramConfig = require('src.services.spectrogramConfig')
@@ -167,7 +168,8 @@ function Gsettings:Nui()
                 Nui:layoutRow('dynamic', 1, 1)
                 local x, y, width, height = Nui:widgetBounds()
                 -- 绘制水平线
-                Nui:rectMultiColor(x, y, width, 2, '#333333', '#333333', '#333333', '#333333')
+                local edge=draw.hex(draw.colors.edge)
+                Nui:rectMultiColor(x,y,width,1,edge,edge,edge,edge)
                 Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
             end
             if spectral then

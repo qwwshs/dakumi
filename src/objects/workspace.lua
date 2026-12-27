@@ -28,7 +28,7 @@ function ui.outline(color, x, y, w, h, r)
 end
 
 -- 按 UTF-8 码点截断过长的曲名。
-function ui.fit(font, str, w)
+local function truncate(font, str, w)
     if font:getWidth(str) <= w then return str end
     local low, high = 0, utf8.len(str)
     while low < high do
@@ -40,6 +40,22 @@ function ui.fit(font, str, w)
         end
     end
     return str:sub(1, utf8.offset(str, low + 1) - 1) .. '…'
+end
+
+-- 按字体缓存最近的截断结果。限制条数，避免播放时间与动态数值持续占用内存。
+local fitted=setmetatable({}, {__mode='k'})
+function ui.fit(font,str,w)
+    local cache=fitted[font]
+    if not cache or cache.count>=256 then
+        cache={count=0,entries={}}
+        fitted[font]=cache
+    end
+    local entry=cache.entries[str]
+    if entry and entry.width==w then return entry.text end
+    local text=truncate(font,str,w)
+    if not entry then cache.count=cache.count+1 end
+    cache.entries[str]={width=w,text=text}
+    return text
 end
 
 -- 单行文本以 y 为垂直中心。

@@ -649,9 +649,11 @@ function tabs:update(dt)
                 ['active'] = colors.plus[3],
             },
         })
+        widgets.begin('tabs.add',ly.tabBar)
         if widgets.button('+') then
             self:addTab()
         end
+        widgets.finish()
         if Nui:widgetIsHovered() then Nui:tooltip(i18n:get('add tab')) end
         Nui:stylePop()
     end

@@ -29,7 +29,14 @@ end
 
 function widgets.button(label,id)
     local key=register(id or label)
+    local down=key and ctx.pressed and ctx.pressed.id==key
+    if down then
+        local draw=require 'src.objects.workspace'
+        local color=draw.hex(draw.colors.controlDown)
+        Nui:stylePush({button={normal=color,hover=color}})
+    end
     local clicked=Nui:button(label)
+    if down then Nui:stylePop() end
     if key then return ctx:take(key) end
     return clicked
 end
