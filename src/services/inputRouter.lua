@@ -159,6 +159,7 @@ function Router:dispatch(method, ...)
         return consumed or modal
     elseif method == 'wheelmoved' then
         if modal or (s.overlay and s.overlay.wheel(args[2])) then return true end
+        if s.surface and s.surface.wheel(s.mouse.x,s.mouse.y,args[2]) then return true end
         local consumed = self:ui(method, ...)
         if consumed then
             local scene = self:activeScene()

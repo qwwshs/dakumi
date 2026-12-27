@@ -1,9 +1,11 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 --Nui的封装
 local ui = object:new('ui')
 
 -- 图片按钮保留完整点击区域，图标按原始比例居中绘制。
 function ui:imageButton(img, padding)
+    if S.current then return widgets.image(img,padding) end
     local x, y, w, h = Nui:widgetBounds()
     local pressed = widgets.button('')
     local imageW, imageH = img:getDimensions()
@@ -22,6 +24,7 @@ function ui:imageButton(img, padding)
 end
 
 function ui:tip(...)
+    if S.current then return widgets.button((...),nil,'primary') end
     local draw = require 'src.objects.workspace'
     local c, hex = draw.colors, draw.hex
     local text = hex(c.ink)
@@ -42,6 +45,10 @@ end
 
 -- 兼容已有插件的 ui:edit 接口。
 function ui:edit(kind,state)
+    if S.current then
+        local x,y,w,h=S.next()
+        return require('src.ui.native').field(S.current,x,y,w,h,kind,state)
+    end
     return require('src.ui.textField').edit(kind,state)
 end
 

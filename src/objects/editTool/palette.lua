@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 -- 工具按钮只选择动作，落点、历史和多标签页规则由原编辑命令处理。
 local draw = require 'src.objects.workspace'
 local skin = require 'src.services.noteSkin'
@@ -111,7 +112,7 @@ function palette:filterMenu()
     local w = 212
     local options={i18n:get('box all')}
     for _,kind in ipairs(types) do options[#options+1]=labels[kind] or i18n:get('event groups') end
-    Nui:layoutSpacePush(x,2,w,height-4)
+    S.at(x,2,w,height-4)
     self.filterOpen=require('src.ui.select').field(self,title,options,function(i)
         if i==1 then return count==#types end
         return filter[types[i-1]]

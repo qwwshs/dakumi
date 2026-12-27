@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 -- 两行工具栏。时间与谱面信息由服务即时提供，自绘按钮由场景输入路由命中，输入框由 Nuklear 处理。
 local Audio = require 'src.services.audioService'
@@ -11,12 +12,6 @@ local controls = require 'src.ui.controls'
 local overlay = require 'src.ui.overlay'
 local palette = require 'src.objects.editTool.palette'
 local fields = {'denom', 'scale', 'track', 'fence', 'speed'}
-local hidden = '#00000000'
-local transparent = {
-    window = {background=hidden, ['fixed background']=hidden,
-        padding={x=0,y=0}, spacing={x=0,y=0}},
-}
-
 local function save(tool)
     if tool:getObject('save'):click() == false then
         messageBox:add('save error')
@@ -63,14 +58,14 @@ local function field(index, obj, key, value, step, minimum)
         local number = math.max(minimum, obj[key] + delta)
         if key == 'speed' then obj:to(number) else obj:to(key, number) end
     end
-    Nui:layoutSpacePush(x, ly.fieldY, ly.stepW, ly.fieldH)
+    S.at(x, ly.y+ly.fieldY, ly.stepW, ly.fieldH)
     if widgets.button('-') then adjust(-step) end
-    Nui:layoutSpacePush(x + ly.stepW + 1, ly.fieldY, ly.valueW, ly.fieldH)
+    S.at(x + ly.stepW + 1, ly.y+ly.fieldY, ly.valueW, ly.fieldH)
     local state = ui:edit('field', value)
     local scrolling = draw.inside(x+ly.stepW+1,ly.y+ly.fieldY,ly.valueW,ly.fieldH)
         or (state == 'active' and iskeyboard.ctrl)
     if scrolling then mouse.cursor = 'sizens' end
-    Nui:layoutSpacePush(x + ly.stepW + ly.valueW + 2, ly.fieldY, ly.stepW, ly.fieldH)
+    S.at(x + ly.stepW + ly.valueW + 2, ly.y+ly.fieldY, ly.stepW, ly.fieldH)
     if widgets.button('+') then adjust(step) end
     return scrolling
 end
@@ -144,8 +139,6 @@ function toolbar.menuInput(tool, method, x, y, button)
 end
 
 local function menuBar(tool)
-    Nui:menubarBegin()
-    Nui:layoutSpaceBegin('static',ly.y,#menus+1)
     for i, group in ipairs(menus) do
         local x = (i-1)*menuWidth
         local hot = draw.inside(x,0,menuWidth,ly.y)
@@ -153,14 +146,12 @@ local function menuBar(tool)
         if hot then mouse.cursor = 'hand' end
         if hot or active then
             local color = draw.hex(active and c.selected or c.hover)
-            Nui:rectMultiColor(x,0,menuWidth,ly.y,color,color,color,color)
+            S.fill(x,0,menuWidth,ly.y,color)
         end
-        Nui:layoutSpacePush(x,0,menuWidth,ly.y)
-        Nui:label(i18n:get(group[1]),'centered',draw.hex(active and c.accent or c.text))
+        S.at(x,0,menuWidth,ly.y)
+        S.label(i18n:get(group[1]),'centered',draw.hex(active and c.accent or c.text))
     end
     palette:filterMenu()
-    Nui:layoutSpaceEnd()
-    Nui:menubarEnd()
     local index=tool.menuOpen
     if index and controls.popup and controls.popup.id==tool then
         controls.popup.seen=true
@@ -207,31 +198,23 @@ end
 
 local callbacks={}
 function toolbar.update(tool)
-    Nui:stylePush(transparent)
-    local opened = Nui:windowBegin('editTool', ly.x, 0, ly.w, ly.y+ly.h)
-    if opened then
-        widgets.begin('toolbar',{x=ly.x,y=0,w=ly.w,h=ly.y+ly.h},controls.layer.toolbar)
-        menuBar(tool)
-        if not tool.menuOpen then
-            for _, action in ipairs(ly.actions) do
-                local id,x,w=unpack(action)
-                callbacks[id]=callbacks[id] or function() actions[id](tool) end
-                controls:add(id,x,ly.y+ly.buttonY,w,ly.buttonH,controls.layer.toolbar,callbacks[id])
-            end
+    S.begin('toolbar',{x=ly.x,y=0,w=ly.w,h=ly.y+ly.h},{layer=controls.layer.toolbar})
+    menuBar(tool)
+    if not tool.menuOpen then
+        for _, action in ipairs(ly.actions) do
+            local id,x,w=unpack(action)
+            callbacks[id]=callbacks[id] or function() actions[id](tool) end
+            controls:add(id,x,ly.y+ly.buttonY,w,ly.buttonH,controls.layer.toolbar,callbacks[id])
         end
-        if actionAt(tool, mouse.x, mouse.y) then mouse.cursor = 'hand' end
-        Nui:layoutSpaceBegin('static', ly.h, #fields * 3 + 2)
-        denom:Nui(field)
-        track:Nui(field)
-        musicSpeed:Nui(field)
-        tool:getObject('noteOptions'):Nui()
-        Nui:layoutSpacePush(ly.effectX, ly.fieldY, ly.effectW, ly.fieldH)
-        tool:getObject('effectMode'):Nui()
-        Nui:layoutSpaceEnd()
-        widgets.finish()
     end
-    Nui:windowEnd()
-    Nui:stylePop()
+    if actionAt(tool, mouse.x, mouse.y) then mouse.cursor = 'hand' end
+    denom:Nui(field)
+    track:Nui(field)
+    musicSpeed:Nui(field)
+    tool:getObject('noteOptions'):Nui()
+    S.at(ly.effectX, ly.y+ly.fieldY, ly.effectW, ly.fieldH)
+    tool:getObject('effectMode'):Nui()
+    S.finish()
 end
 
 -- 找到当前 BPM 段，变速段按节拍位置线性插值。
