@@ -37,15 +37,48 @@ local function indexAt(p,x,y)
     return false
 end
 
+-- 保留父菜单作为宿主，子菜单靠右展开；空间不足时翻到左侧。
+local function deepest(p)
+    while p and p.child do p=p.child end
+    return p
+end
+
+local function activate(p,i)
+    if not i or (p.disabled and p.disabled(i)) then return end
+    local child=p.children and p.children[i]
+    if child then
+        local b=p.bounds
+        local w=math.min(child.width or b.w,WINDOW.w)
+        local h=math.min(#child.items*(child.row or p.row)+2*pad,WINDOW.h)
+        local x=b.x+b.w
+        if x+w>WINDOW.w then x=math.max(0,b.x-w) end
+        local y=math.min(b.y+(i-p.first)*p.row,WINDOW.h-h)
+        p.cursor=i
+        child.row=child.row or p.row
+        child.first,child.cursor,child.child,child.down=1,nil,nil,nil
+        child.parent=p
+        child.bounds={x=x,y=y,w=w,h=h}
+        child.visible=math.max(1,math.floor((h-2*pad)/child.row))
+        p.child=child
+    else
+        if not p.multi then ctx:close() end
+        p.choose(i)
+    end
+end
+
 function overlay.press(x,y,button)
-    local p=ctx.popup
-    if not p then return false end
+    local root=ctx.popup
+    if not root then return false end
+    local p=deepest(root)
+    while p.parent and indexAt(p,x,y)==nil do
+        p=p.parent
+        p.child=nil
+    end
     local i=indexAt(p,x,y)
     if i==nil or button~=1 then
-        if p.menu and y<p.anchor.h and x>=0 and x<p.menu and button==1 then return false end
+        if root.menu and y>=0 and y<root.anchor.h and x>=0 and x<root.menu and button==1 then return false end
         ctx:close()
-        -- 标题之间可直接切换，右键菜单允许重新定位。
-        if p.fixed and button==2 then return false end
+        if root.fixed and button==2 then return false end
     else
         p.down=i
     end
@@ -53,46 +86,45 @@ function overlay.press(x,y,button)
 end
 
 function overlay.release(x,y)
-    local p=ctx.popup
+    local p=deepest(ctx.popup)
     if not p then return end
     local i=p.down
     p.down=nil
-    if i and i==indexAt(p,x,y) and not (p.disabled and p.disabled(i)) then
-        if not p.multi then ctx:close() end
-        p.choose(i)
-    end
+    if i and i==indexAt(p,x,y) then activate(p,i) end
 end
 
 function overlay.wheel(dy)
-    local p=ctx.popup
+    local p=deepest(ctx.popup)
     if not p then return false end
     if dy~=0 then
         p.first=p.first+(dy>0 and -1 or 1)*3
-        overlay.place(p)
+        p.first=math.max(1,math.min(p.first,#p.items-p.visible+1))
+        p.cursor=nil
     end
     return true
 end
 
 function overlay.key(key)
-    local p=ctx.popup
+    local p=deepest(ctx.popup)
     if not p then return false end
+    if p.parent and (key=='escape' or key=='left') then
+        p.parent.child=nil
+        return true
+    end
     if key=='escape' then ctx:close(); return true end
     if p.fixed then return false end
     if key=='down' or key=='up' then
         p.cursor=math.max(1,math.min(#p.items,(p.cursor or (key=='up' and #p.items+1 or 0))+(key=='up' and -1 or 1)))
         p.first=math.max(1,math.min(p.cursor,math.max(p.first,p.cursor-p.visible+1)))
-    elseif (key=='return' or key=='kpenter') and p.cursor then
-        if not (p.disabled and p.disabled(p.cursor)) then
-            if not p.multi then ctx:close() end
-            p.choose(p.cursor)
-        end
+    elseif key=='right' and p.children and p.children[p.cursor] then
+        activate(p,p.cursor)
+    elseif key=='return' or key=='kpenter' then
+        activate(p,p.cursor)
     end
     return true
 end
 
-function overlay.draw()
-    local p=ctx.popup
-    if not p then return end
+local function drawPanel(p)
     local draw=require 'src.objects.workspace'
     local c,b=draw.colors,p.bounds
     love.graphics.push('all')
@@ -104,6 +136,7 @@ function overlay.draw()
         local item=p.items[i]
         local y=b.y+pad+(p.fixed and item.top or (i-p.first)*p.row)
         local label,key=p.label(i)
+        if p.children and p.children[i] then key='>' end
         local disabled=p.disabled and p.disabled(i)
         local checked=p.checked and p.checked(i)
         if p.fixed and item.divider then draw.box(c.edge,b.x+12,y-5,b.w-24,1) end
@@ -122,5 +155,12 @@ function overlay.draw()
         draw.box(c.dim,b.x+b.w-5,b.y+pad+scale*(p.first-1),3,scale*p.visible,1)
     end
     love.graphics.pop()
+end
+function overlay.draw()
+    local p=ctx.popup
+    while p do
+        drawPanel(p)
+        p=p.child
+    end
 end
 return overlay
