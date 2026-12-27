@@ -92,12 +92,14 @@ function Gtrack:NuiList()
     local allTrackPos = play:get_all_track_pos() or {}
 
     S.row(layout.uiH, {0.78, 0.22})
+    local matched=false
     local byName = self.turnOnFilter.value and self.filterMode.value==2
     local empty={x=0,w=0}
     for _, trackId in ipairs(allTrack) do
         local name = byName and ChartService:getTrackField(trackId,'name')
         local position = allTrackPos[trackId] or empty
         if self:matches(trackId, position, name) then
+            matched=true
             -- 保持宿主的滚动高度，屏幕外的行只推进布局，不格式化文本或注册按钮。
             local _,y,_,h=S.bounds()
             if self.listBounds and (y+h<=self.listBounds.y or y>=self.listBounds.y+self.listBounds.h) then
@@ -117,6 +119,13 @@ function Gtrack:NuiList()
             end
         end
         ::nextTrack::
+    end
+    if not matched then
+        local panel=S.current
+        panel.y=panel.y+panel.offset
+        panel.offset=0
+        S.row(layout.uiH,1)
+        S.label(i18n:get('track_filter.empty'),'centered')
     end
 end
 

@@ -268,6 +268,7 @@ return {
     ['preference'] = 'Preferences',
     ['track'] = 'Track',
     ['break'] = 'Back',
+    ['track_filter.empty'] = 'No matching tracks',
     ['track_filter.title'] = 'Track filter',
     ['track_filter.current'] = 'Current track',
     ['track_filter.edit_current'] = 'Edit current track',

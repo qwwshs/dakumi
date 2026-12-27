@@ -162,7 +162,7 @@ function GchartInfo:NuiList()
         ui:edit('field', v.beat[1])
         ui:edit('field', v.beat[2])
         ui:edit('field', v.beat[3])
-        if widgets.button(i18n:get('sub')) then remove = i end
+        if widgets.button(i18n:get('sub'),'remove.'..i) then remove = i end
         S.row(layout.uiH, 2)
         S.label(i18n:get('linear_ramp_to_the_next'))
         v.rampChoice = v.rampChoice or {}

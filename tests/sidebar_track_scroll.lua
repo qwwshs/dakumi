@@ -65,4 +65,13 @@ local limit=S.panels[2].limit
 assert(limit>0 and S.scroll[trackPage.listName]==limit)
 trackPage.filterExpanded=false
 assert(frame().y<list.y,'collapsed filters did not resize the viewport')
+ids={}
+frame()
+assert(ctx:hit(1450,list.y+50)==nil)
+assert(S.scroll[trackPage.listName]==0)
+local empty=false
+for i=1,S.count do
+    if S.commands[i][1]=='track_filter.empty' then empty=true end
+end
+assert(empty,'empty track list needs a visible explanation')
 print('PASS: sidebar order, plugin slots, independent scrolling and list clipping')

@@ -63,7 +63,9 @@ function S.begin(name,r,o)
     S.current=p
     S.panels[#S.panels+1]=p
     local draw=require 'src.objects.workspace'
-    if o.border then S.emit(draw.box,S.color(o.border),r.x,r.y,r.w,r.h) end
+    if o.border then
+        S.emit(o.fill and draw.box or draw.outline,S.color(o.border),r.x,r.y,r.w,r.h,0)
+    end
     local d=o.border and 1 or 0
     if o.fill then S.emit(draw.box,S.color(o.fill),r.x+d,r.y+d,r.w-d*2,r.h-d*2) end
     return p

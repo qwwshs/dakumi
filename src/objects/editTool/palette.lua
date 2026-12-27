@@ -50,6 +50,10 @@ end
 
 local function picture(item,x,y,color)
     local g = love.graphics
+    -- 浅色主题下为音符皮肤保留深色衬底，避免白色轮廓消失。
+    if item[3] and c.base[1]>0.5 then
+        draw.box({0.12,0.13,0.16,1},x-2,y-10,28,20,4)
+    end
     g.setColor(1,1,1,1)
     if item[3] == 'hold' then
         skin.draw('hold_body',isImage.hold_body,x,y-6,24,12)

@@ -55,9 +55,10 @@ function sidebar:update(dt)
     if home then height = height - layout.links.button - 2*(layout.links.padding+layout.links.margin) end
     local page=self.displayed_content
     local area={x=layout.x+1,y=layout.y+layout.headerH,w=layout.w-1,h=height}
-    local panel=S.begin('inspector-'..page,area,{px=14,py=10,gap=layout.rowGap,
-        scroll=g and g.builtin and not g.NuiList and not home})
+    local scroll=g and g.builtin and not g.NuiList and not home
+    local headerH=30+layout.rowGap+10
     if not home then
+        S.begin('inspector-nav-'..page,{x=area.x,y=area.y,w=area.w,h=headerH},{px=14,py=10})
         local hasAction=g and g.headerAction
         S.row(30,hasAction and {0.30,0.36,0.34} or {0.30,0.70})
         local back=widgets.button('<  '..i18n:get('break'))
@@ -66,7 +67,10 @@ function sidebar:update(dt)
             and require('src.utils.input'):getUIKeyboard()['escape']) then
             if not g.nowBreak or g:nowBreak()~=false then self:to(g.breakroom or 'nil') end
         end
+        S.finish()
+        area.y,area.h=area.y+headerH,area.h-headerH
     end
+    local panel=S.begin('inspector-'..page,area,{px=14,py=home and 10 or 0,gap=layout.rowGap,scroll=scroll})
     if g and g.Nui and self.displayed_content==page then
         if g.builtin then
             g:Nui()
