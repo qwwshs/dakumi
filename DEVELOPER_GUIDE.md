@@ -263,3 +263,5 @@ Note（note/wipe/hold）、Event（含 event_group 实例）支持可选正数�
 直观编辑由 `src/rooms/play.lua` 直接挂载 `src/objects/play/directEventEditing.lua`，使用编辑器的 overlay 菜单。单页绘制通过 `trackPath.lua` 采样可见节拍的最终轨道位置。回归见 `tests/track_path.lua`。
 
 普通事件、组内事件与 effect 通过同一执行器插值；effect 积分缓存监听谱面变化，因此修改脚本也会重建位置计算。回归见 `tests/custom_trans.lua`、`tests/direct_event_editing.lua` 和 `tests/editor_input_love`。用户用法见[自定义过渡](readme/custom_trans.md)。
+
+音频插件异步替换使用 `getResourceId()` 与 `setPlaybackOverride(data, id)`；传 nil 恢复，`getOriginalSoundData()` 读取原始数据。时钟与参数保持，换歌会拒绝旧结果。详见 `readme/音频服务.md` 与 `plugins/demucs/README.md`。

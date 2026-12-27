@@ -452,7 +452,12 @@ function love.update(dt)
         sidebar:to('nil')
         assert(redo:undo() and ChartService:getTrackField(2,'start_w')==20)
         print('PASS: real track initial fields, clear, reopen, display, serialization and undo/redo')
+        assert(sidebar:getGroup('声部分离'), 'Demucs 插件未自动注册')
+        sidebar:to('声部分离')
     elseif frame == 48 then
+        assert(sidebar.displayed_content=='声部分离')
+        sidebar:to('nil')
+        print('PASS: real Demucs sidebar registration and rendering')
         -- 模拟取消，检查预览的返回按钮与曲库按钮重叠时，同一次点击只触发一层。
         results.prompts = 0
         love.window.showMessageBox = function()
