@@ -7,7 +7,13 @@ function Context.new()
     return setmetatable({items={}, queue={}}, Context)
 end
 
+function Context:blur()
+    if self.text then self.blurTarget=self.text end
+    self.text=nil
+end
+
 function Context:cancel()
+    self:blur()
     self.pressed, self.focused, self.hovered = nil, nil, nil
     self.queue = {}
     if self.popup then self:close() end
@@ -16,7 +22,15 @@ end
 function Context:begin(scope)
     if scope ~= self.scope then self:cancel() end
     self.scope = scope
+    self.textSeen=false
     for i=#self.items,1,-1 do self.items[i]=nil end
+end
+
+function Context:finish()
+    if not self.textSeen then self.text=nil end
+    self.blurTarget=nil
+    -- 隐藏或已销毁的控件不得在再次出现时触发旧操作。
+    for i=#self.queue,1,-1 do self.queue[i]=nil end
 end
 
 function Context:add(id,x,y,w,h,layer,action,drag)
