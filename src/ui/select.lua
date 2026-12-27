@@ -6,7 +6,7 @@ local overlay = require 'src.ui.overlay'
 local selectBox = {}
 local pending = setmetatable({}, {__mode='k'})
 
-function selectBox.field(id,title,items,checked,choose,multi)
+function selectBox.field(id,title,items,checked,choose,multi,popupWidth)
     local x,y,w,h=widgets.bounds()
     local p=ctx.popup
     local active=p and p.id==id
@@ -15,10 +15,10 @@ function selectBox.field(id,title,items,checked,choose,multi)
     local clicked=widgets.button(caption..(active and '  ▲' or '  ▼'),id)
     if active then
         p.anchor.x,p.anchor.y,p.anchor.w,p.anchor.h=x,y,w,h
-        p.items,p.checked,p.choose=items,checked,choose
+        p.items,p.checked,p.choose,p.width=items,checked,choose,popupWidth
         overlay.place(p)
     elseif clicked and #items>0 then
-        overlay.show({id=id,anchor={x=x,y=y,w=w,h=h},items=items,checked=checked,choose=choose,multi=multi,
+        overlay.show({id=id,width=popupWidth,anchor={x=x,y=y,w=w,h=h},items=items,checked=checked,choose=choose,multi=multi,
             label=function(i) return ctx.popup.items[i] end})
         active=true
     end

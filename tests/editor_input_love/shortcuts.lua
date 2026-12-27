@@ -462,6 +462,85 @@ return function(step, point, tapKey)
         release(1)
         assert(Chart:getNoteCount()==3 and sidebar.displayed_content~='note')
         print('PASS: 非删除工具优先编辑已有音符和事件，空白处放置，删除工具直接删除')
+        local palette = require 'src.objects.editTool.palette'
+        palette:choose('placeHold')
+        require('src.objects.editTool.effectMode'):toggle()
+        assert(palette.active=='select')
+    elseif step == 189 then
+        local palette = require 'src.objects.editTool.palette'
+        local function click(x,y)
+            press(point,x,y,1)
+            release(1)
+        end
+        local tools = {443,515,607,735,845}
+        local initial = {1,0,100,100,0}
+        for i,kind in ipairs({'scroll','jump','track_alpha','track_line_alpha','rotate'}) do
+            click(tools[i],16)
+            assert(palette.active==kind and fEvent.hold_type==0,kind)
+            -- 特意点下一列的空白处，最后一个效果在 Play 区放置。
+            local x = i==5 and 400 or laneX+i*play.layout.edit.interval
+            click(x,Coord:toY(1))
+            assert(fEvent.hold_type==1 and fEvent.local_event:getType()==kind)
+            click(x,Coord:toY(2))
+            local e = Chart:getEffect(i)
+            assert(Chart:getEffectCount()==i and e.type==kind and e.from==initial[i] and e.to==initial[i],kind)
+        end
+        click(laneX,Coord:toY(1.5))
+        assert(sidebar.displayed_content=='event' and Chart:getEvent(sidebar.incoming[1]):getType()=='scroll')
+        assert(Chart:getEffectCount()==5 and fEvent.hold_type==0)
+        click(918,16)
+        click(laneX,Coord:toY(1.5))
+        assert(Chart:getEffectCount()==4 and palette.active=='delete')
+        click(994,16)
+        assert(palette.active=='select')
+        click(tools[2],16)
+        click(laneX,Coord:toY(3))
+        assert(fEvent.hold_type==1)
+        click(tools[3],16)
+        assert(fEvent.hold_type==0 and palette.active=='track_alpha')
+        require('src.objects.editTool.effectMode'):toggle()
+        assert(palette.active=='select' and Chart:getNoteCount()==3 and Chart:getEventCount()==0)
+        click(448,16)
+        assert(palette.active=='placeNote')
+        print('PASS: 五种效果工具、跨列和预览区放置、单独编辑、删除及返回普通工具')
+        clipboard.boxTypes.event=false
+        require('src.objects.editTool.effectMode'):toggle()
+    elseif step == 191 or step == 200 or step == 205 then
+        press(point,1178,16,1)
+    elseif step == 192 or step == 195 or step == 198 or step == 201 or step == 206 then
+        release(1)
+    elseif step == 194 then
+        local menu=assert(require('src.ui.controls').popup)
+        assert(#menu.items==6 and menu.checked(1))
+        for i,key in ipairs({'lane.scroll','lane.jump','track_alpha','track_line_alpha','lane.rotate'}) do
+            assert(menu.items[i+1]==i18n:get(key) and menu.checked(i+1),key)
+        end
+        press(point,1080,51,1) -- 取消全部效果
+    elseif step == 197 then
+        for _,kind in ipairs(Chart:getEffectLanes()) do assert(not clipboard.boxTypes[kind]) end
+        press(point,1080,111,1) -- 只选跳跃
+    elseif step == 203 then
+        local function box(x)
+            press(point,x+5,Coord:toY(0.75),1)
+            point(x+play.layout.edit.interval*5-5,Coord:toY(2.25))
+            release(1)
+            assert(#clipboard.tab.event==1 and clipboard.tab.event[1]:getType()=='jump')
+        end
+        box(play.layout.edit.x)
+        tabs:addTab()
+        box(tabs:windowX(1))
+        tabs:closeTab(2)
+        local mode=require('src.objects.editTool.effectMode')
+        mode:toggle()
+        assert(not clipboard.boxTypes.event and clipboard.boxTypes.note and clipboard.boxTypes.event_group)
+        mode:toggle()
+        assert(clipboard.boxTypes.jump and not clipboard.boxTypes.rotate)
+        mode:toggle()
+    elseif step == 208 then
+        local menu=assert(require('src.ui.controls').popup)
+        assert(menu.items[2]=='Note' and menu.items[5]=='Event' and not menu.checked(5))
+        clipboard.boxTypes.event=true
+        print('PASS: 效果框选菜单、全选开关、单页和多页过滤、普通模式独立勾选')
         return true
     end
 end

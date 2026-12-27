@@ -5,7 +5,7 @@ local Chart=require('src.services.chartService')
 local clipboard=require('src.utils.clipboard')
 local mode=object:new('effectMode')
 mode.type='custom'
-local effectLanes={'scroll','jump','track_alpha','track_line_alpha','rotate'}
+local palette = require 'src.objects.editTool.palette'
 local function setLanes(lanes)
     for key,value in pairs(trackSequence) do
         if type(key)=='number' or type(value)=='number' then trackSequence[key]=nil end
@@ -23,10 +23,7 @@ function mode:toggle()
     if entering and Chart:isEditingEventGroup() then
         if not sidebar:getGroup('event groups'):exitGroup(true) then return end
     end
-    local palette = require 'src.objects.editTool.palette'
-    if palette.active == 'placeEvent' or table.find(event_property_type, palette.active) then
-        palette:choose('select')
-    end
+    if palette.active ~= 'delete' then palette:choose('select') end
     sidebar:to('nil') -- 先提交当前属性页，之后才切换数据源。
     fEvent:cleanUp(); fNote:holdCleanUp()
     clipboard.mouse_start_pos.down=false
@@ -36,7 +33,7 @@ function mode:toggle()
         self.previousClipboard=clipboard.tab
         clipboard.tab=table.copy(clipboard.meta)
         Chart:setEffectEditing(true)
-        setLanes(effectLanes)
+        setLanes(Chart:getEffectLanes())
     else
         Chart:setEffectEditing(false)
         setLanes(self.previousLanes or {'note','x','w','lpos','rpos'})
@@ -47,6 +44,7 @@ function mode:toggle()
 end
 function mode:Nui()
     if self.previousLanes and not Chart:isEditingEffect() then
+        if Chart:isEffectType(palette.active) then palette:choose('select') end
         setLanes(self.previousLanes)
         self.previousLanes,self.previousClipboard=nil,nil
         clipboard.tab=table.copy(clipboard.meta)
