@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local selectBox = require 'src.ui.select'
 -- 读取设置文件
 local SpectrogramConfig = require('src.services.spectrogramConfig')
@@ -104,7 +105,7 @@ end
 
 local function drawKeybindings(self)
     Nui:layoutRow('dynamic', 28, 1)
-    if Nui:button(i18n:get(self.keybindingsExpanded and 'keybind.collapse' or 'keybind.expand')) then
+    if widgets.button(i18n:get(self.keybindingsExpanded and 'keybind.collapse' or 'keybind.expand')) then
         self.keybindingsExpanded = not self.keybindingsExpanded
     end
     if self.keybindingsExpanded then
@@ -113,7 +114,7 @@ local function drawKeybindings(self)
             local labelKey = 'keybind.action.' .. action
             local label = i18n:get(labelKey)
             Nui:label(label == labelKey and action or label)
-            if Nui:button(KeyCapture:format(input:getBinding(action))) then
+            if widgets.button(KeyCapture:format(input:getBinding(action))) then
                 KeyCapture:begin(action)
             end
         end
@@ -133,7 +134,7 @@ function Gsettings:Nui()
                 ui:edit('field', v)
 
             elseif v[2] == "switch" then
-                local temp = Nui:checkbox('',v.value == 1)
+                local temp = widgets.checkbox('',v.value == 1,v)
                 if temp then
                     v.value = 1
                 else
@@ -156,7 +157,7 @@ function Gsettings:Nui()
                 end
 
             elseif v[2] == "PercentageSlider" then
-                Nui:slider(0, v, 100, 1)
+                widgets.slider(0, v, 100, 1)
 
             elseif v[2] == 'keybindings' then
                 drawKeybindings(self)
@@ -217,10 +218,10 @@ function Gsettings:NuiNext()
             i18n:get('keybind.release_hint'))
         if KeyCapture.error then Nui:label(i18n:get('keybind.save_failed')) end
         Nui:layoutRow('dynamic', 30, 2)
-        if Nui:button(i18n:get('keybind.confirm')) and KeyCapture:isReady() then
+        if widgets.button(i18n:get('keybind.confirm')) and KeyCapture:isReady() then
             KeyCapture:confirm()
         end
-        if Nui:button(i18n:get('keybind.cancel')) then KeyCapture:cancel() end
+        if widgets.button(i18n:get('keybind.cancel')) then KeyCapture:cancel() end
     end
     Nui:windowEnd()
 end

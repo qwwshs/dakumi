@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 -- 两行工具栏。时间与谱面信息由服务即时提供，自绘按钮由场景输入路由命中，输入框由 Nuklear 处理。
 local Audio = require 'src.services.audioService'
 local Chart = require 'src.services.chartService'
@@ -63,14 +64,14 @@ local function field(index, obj, key, value, step, minimum)
         if key == 'speed' then obj:to(number) else obj:to(key, number) end
     end
     Nui:layoutSpacePush(x, ly.fieldY, ly.stepW, ly.fieldH)
-    if Nui:button('-') then adjust(-step) end
+    if widgets.button('-') then adjust(-step) end
     Nui:layoutSpacePush(x + ly.stepW + 1, ly.fieldY, ly.valueW, ly.fieldH)
     local state = ui:edit('field', value)
     local scrolling = draw.inside(x+ly.stepW+1,ly.y+ly.fieldY,ly.valueW,ly.fieldH)
         or (state == 'active' and iskeyboard.ctrl)
     if scrolling then mouse.cursor = 'sizens' end
     Nui:layoutSpacePush(x + ly.stepW + ly.valueW + 2, ly.fieldY, ly.stepW, ly.fieldH)
-    if Nui:button('+') then adjust(step) end
+    if widgets.button('+') then adjust(step) end
     return scrolling
 end
 
@@ -208,6 +209,7 @@ function toolbar.update(tool)
     Nui:stylePush(transparent)
     local opened = Nui:windowBegin('editTool', ly.x, 0, ly.w, ly.y+ly.h)
     if opened then
+        widgets.begin('toolbar',{x=ly.x,y=0,w=ly.w,h=ly.y+ly.h},controls.layer.toolbar)
         menuBar(tool)
         if not tool.menuOpen and not palette.filterOpen and not tool:getObject('noteOptions').open then
             for _, action in ipairs(ly.actions) do
@@ -224,6 +226,7 @@ function toolbar.update(tool)
         Nui:layoutSpacePush(ly.effectX, ly.fieldY, ly.effectW, ly.fieldH)
         tool:getObject('effectMode'):Nui()
         Nui:layoutSpaceEnd()
+        widgets.finish()
     end
     Nui:windowEnd()
     Nui:stylePop()

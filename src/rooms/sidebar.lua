@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local sidebar = group:new('sidebar')
 local draw = require 'src.objects.workspace'
 local ChartService = require('src.services.chartService')
@@ -56,10 +57,11 @@ function sidebar:update(dt)
     local opened = Nui:windowBegin('inspector-'..self.displayed_content,
         layout.x+1, layout.y+layout.headerH, layout.w-1, height, unpack(flags))
     if opened then
+        widgets.begin(self.displayed_content,{x=layout.x,y=layout.y+layout.headerH,w=layout.w,h=height})
         if not home then
             local hasAction = g and g.headerAction
             Nui:layoutRow('dynamic', 30, hasAction and {0.30,0.36,0.34} or {0.30,0.70})
-            local back = Nui:button('<  '..i18n:get('break'))
+            local back = widgets.button('<  '..i18n:get('break'))
             if hasAction then
                 Nui:label('')
                 g:headerAction()
@@ -84,6 +86,7 @@ function sidebar:update(dt)
                 local x, y, w, listH = Nui:widgetBounds()
                 g.listBounds = {x=x,y=y,w=w,h=listH}
                 if Nui:groupBegin(g.listName, 'scrollbar', 'border') then
+                    widgets.begin(self.displayed_content..'.list',g.listBounds)
                     g:NuiList()
                     Nui:groupEnd()
                 end
@@ -91,6 +94,7 @@ function sidebar:update(dt)
             end
         end
     end
+    widgets.finish()
     Nui:windowEnd()
     Nui:stylePop()
 

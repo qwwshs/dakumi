@@ -1,4 +1,5 @@
 -- 下拉框由宿主布局定位，列表脱离滚动容器绘制。选择结果在所属控件更新时提交。
+local widgets=require 'src.ui.widgets'
 local ctx = require 'src.ui.controls'
 local overlay = require 'src.ui.overlay'
 local selectBox = {}
@@ -11,7 +12,7 @@ function selectBox.field(id,title,items,checked,choose,multi)
     local active=p and p.id==id
     local draw=require 'src.objects.workspace'
     local caption=draw.fit(FONT.normal,tostring(title or ''),math.max(1,w-36))
-    local clicked=Nui:button(caption..(active and '  ▲' or '  ▼'))
+    local clicked=widgets.button(caption..(active and '  ▲' or '  ▼'),id)
     if active then
         p.anchor,p.items,p.checked,p.choose=anchor,items,checked,choose
         overlay.place(p)

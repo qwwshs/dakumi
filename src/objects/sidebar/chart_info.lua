@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local AudioService = require('src.services.audioService')
 --chartInfo界面
 local ChartService = require("src.services.chartService")
@@ -106,7 +107,7 @@ function GchartInfo:Nui()
     ui:edit('field',self.offset)
 
     Nui:layoutRow('dynamic', 30, 1)
-    if Nui:button(i18n:get(BpmMeasure:isBusy() and 'bpm_measure_busy' or 'bpm_measure')) and not BpmMeasure:isBusy() then
+    if widgets.button(i18n:get(BpmMeasure:isBusy() and 'bpm_measure_busy' or 'bpm_measure')) and not BpmMeasure:isBusy() then
         BpmMeasure:start(function(bpm, offset)
             -- 仅更新测量字段，保留本页其它尚未保存的输入。
             self.offset.value = tostring(offset)
@@ -123,7 +124,7 @@ function GchartInfo:Nui()
 
     Nui:layoutRow('dynamic', 32, {0.66,0.34})
     Nui:label(i18n:get('bpmlist')..'   '..#self.bpmList, 'left', accent)
-    if Nui:button('+  '..i18n:get('add')) then
+    if widgets.button('+  '..i18n:get('add')) then
         local near = beat:toNearby(AudioService:getCurrentBeat())
         local entry = {
             bpm = {value = '120'},
@@ -160,7 +161,7 @@ function GchartInfo:NuiList()
         ui:edit('field', v.beat[1])
         ui:edit('field', v.beat[2])
         ui:edit('field', v.beat[3])
-        if Nui:button(i18n:get('sub')) then remove = i end
+        if widgets.button(i18n:get('sub')) then remove = i end
         Nui:layoutRow('dynamic', layout.uiH, 2)
         Nui:label(i18n:get('linear_ramp_to_the_next'))
         v.rampChoice = v.rampChoice or {}

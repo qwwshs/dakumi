@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 --nil界面
 local Gnil = group:new('nil')
 Gnil.type = "nil"
@@ -14,10 +15,10 @@ end
 function Gnil:Nui()
     heading('project')
     Nui:layoutRow('dynamic', sidebar.layout.uiH, 1)
-    if Nui:button(i18n:get('chart info')) then sidebar:to('chart info') end
+    if widgets.button(i18n:get('chart info')) then sidebar:to('chart info') end
     Nui:layoutRow('dynamic', sidebar.layout.uiH, 2)
     for _, name in ipairs(pages) do
-        if Nui:button(i18n:get(pageTitles[name] or name)) then sidebar:to(name) end
+        if widgets.button(i18n:get(pageTitles[name] or name)) then sidebar:to(name) end
     end
 
     heading('tools')

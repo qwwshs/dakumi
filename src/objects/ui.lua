@@ -1,10 +1,11 @@
+local widgets = require 'src.ui.widgets'
 --Nui的封装
 local ui = object:new('ui')
 
 -- 图片按钮保留完整点击区域，图标按原始比例居中绘制。
 function ui:imageButton(img, padding)
     local x, y, w, h = Nui:widgetBounds()
-    local pressed = Nui:button('')
+    local pressed = widgets.button('')
     local imageW, imageH = img:getDimensions()
     local inset = padding or 6
     local fitW = math.max(0, w - inset * 2)
@@ -29,7 +30,7 @@ function ui:tip(...)
         ['text normal'] = text,
         ['text hover'] = text, ['text active'] = text,
     }})
-    local res = Nui:button((...))
+    local res = widgets.button((...))
     Nui:stylePop()
     return res
 end

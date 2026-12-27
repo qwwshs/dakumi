@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local selectBox = require 'src.ui.select'
 --编辑track属性
 local ChartService = require("src.services.chartService")
@@ -73,14 +74,14 @@ function GtrackEdit:Nui()
     end
 
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:checkbox(i18n:get('do_not_hide'), self.w0thenShow)
+    widgets.checkbox(i18n:get('do_not_hide'), self.w0thenShow)
 
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
     Nui:label(i18n:get('parent'))
     ui:edit('field', self.parentTrack)
     
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:checkbox(i18n:get('Scale with parent'), self.scale_with_parent)
+    widgets.checkbox(i18n:get('Scale with parent'), self.scale_with_parent)
 
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
     Nui:label(i18n:get('zindex'))

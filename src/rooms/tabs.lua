@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local AudioService = require('src.services.audioService')
 --[[
     模块名: tabs
@@ -401,7 +402,7 @@ local function drawEditInfo(tab, index, x, width)
             Nui:label('R ' .. math.roundToPrecision(rightPos, 100))
         end
         if showRuler then
-            Nui:button(expanded and '^' or 'v')
+            widgets.button(expanded and '^' or 'v')
             rulerToggleBounds[rulerKey] = {
                 x = x + width * 0.8, y = topY, w = width * 0.2, h = topHeight,
                 index = type(index) == 'number' and index or nil,
@@ -564,6 +565,7 @@ function tabs:update(dt)
         })
         Nui:windowSetBounds(name, tx + 1, ly.tabBar.y + 1, width - 2, ly.tabBar.h - 2)
         if Nui:windowBegin(name, tx + 1, ly.tabBar.y + 1, width - 2, ly.tabBar.h - 2, 'border') then
+            widgets.begin(name,{x=math.max(tx,ly.tabBar.x),y=ly.tabBar.y,w=math.min(width,tx+width-ly.tabBar.x),h=ly.tabBar.h})
             if tab.renaming then
                 -- 轨道号输入框（内嵌标题行，标签页背景不透明，内容清晰可见）
                 Nui:layoutRow('dynamic', ly.titleH - 6, {0.7,0.3})
@@ -573,7 +575,7 @@ function tabs:update(dt)
                     tab.focusRename = false
                 end
                 ui:edit('simple', tab.renameBuf)
-                if Nui:button(i18n:get('cancel')) then self:cancelRename() end
+                if widgets.button(i18n:get('cancel')) then self:cancelRename() end
             else
                 -- 标题 + 关闭按钮
                 Nui:layoutRow('dynamic', ly.titleH - 6, { (width - ly.closeW) / width, ly.closeW / width })
@@ -590,7 +592,7 @@ function tabs:update(dt)
                         ['active'] = colors.close[3],
                     },
                 })
-                if Nui:button('x') then
+                if widgets.button('x') then
                     closeIdx = i
                 end
                 Nui:stylePop()
@@ -611,7 +613,7 @@ function tabs:update(dt)
                     },
                 })
                 local label = ChartService:isEditingEffect() and i18n:get('lane.'..lane) or lane
-                if Nui:button(label) then
+                if widgets.button(label,lane) then
                     tab.edit[lane] = not on
                     tab.copy[lane] = tab.edit[lane]
                 end
@@ -620,6 +622,7 @@ function tabs:update(dt)
                 end
                 Nui:stylePop()
             end
+            widgets.finish()
         end
         Nui:windowEnd()
         Nui:stylePop()
@@ -646,7 +649,7 @@ function tabs:update(dt)
                 ['active'] = colors.plus[3],
             },
         })
-        if Nui:button('+') then
+        if widgets.button('+') then
             self:addTab()
         end
         if Nui:widgetIsHovered() then Nui:tooltip(i18n:get('add tab')) end

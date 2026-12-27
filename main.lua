@@ -205,6 +205,8 @@ function love.update(dt)
     controls:begin(room.__type)
     if controls.popup then controls.popup.seen=false end
     room("update", dt)
+    -- 本帧消失的控件不能在下次打开时消费旧点击。
+    for i=#controls.queue,1,-1 do controls.queue[i]=nil end
     if controls.popup and (not controls.popup.seen or room.__type~=controls.scope) then controls:close() end
 end
 
