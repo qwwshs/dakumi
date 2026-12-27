@@ -77,11 +77,11 @@ local function contours(x, y, w, h)
 end
 
 local function empty()
-    contours(162, 125, 1276, 341)
-    ui.icon('logo',800,255,c.accent,90)
-    ui.text(tr('first chart'),0,496,c.text,FONT.heading,WINDOW.w,'center')
-    ui.text(tr('drop here'),0,549,c.muted,FONT.label,WINDOW.w,'center')
-    ui.text(tr('empty import hint'),0,598,c.dim,FONT.normal,WINDOW.w,'center')
+    contours(WINDOW.w*0.1, WINDOW.h*0.14, WINDOW.w*0.8, WINDOW.h*0.38)
+    ui.icon('logo',WINDOW.w/2,WINDOW.h*0.283,c.accent,90)
+    ui.text(tr('first chart'),0,WINDOW.h*0.551,c.text,FONT.heading,WINDOW.w,'center')
+    ui.text(tr('drop here'),0,WINDOW.h*0.61,c.muted,FONT.label,WINDOW.w,'center')
+    ui.text(tr('empty import hint'),0,WINDOW.h*0.665,c.dim,FONT.normal,WINDOW.w,'center')
 end
 
 local function cover()
@@ -111,16 +111,16 @@ end
 local function details()
     cover()
     local music = Audio:getSource()
-    local x = 912
-    ui.icon('music',x+9,136,c.accent,18)
-    ui.text(music and getFileExtension(menu.musicPath):upper() or tr('Not music'),x+30,136,music and c.accent or c.red)
-    ui.button(1424,117,134,38,'delete',tr('delete music'),actions.fileTool[3].func,'danger')
-    ui.text(menu:songTitle(),x,187,c.text,FONT.heading,640)
+    local x,y,w=layout.info.x,layout.info.y,layout.info.w
+    ui.icon('music',x+9,y+18,c.accent,18)
+    ui.text(music and getFileExtension(menu.musicPath):upper() or tr('Not music'),x+30,y+18,music and c.accent or c.red)
+    ui.button(x+w-126,y-1,134,38,'delete',tr('delete music'),actions.fileTool[3].func,'danger')
+    ui.text(menu:songTitle(),x,y+69,c.text,FONT.heading,w)
     local artist = sanitizeUtf8(Chart:getInfoField('artist'))
-    ui.text(artist ~= '' and artist or tr('unknown artist'),x,231,c.muted,FONT.label,635)
+    ui.text(artist ~= '' and artist or tr('unknown artist'),x,y+113,c.muted,FONT.label,w)
     if music then
         local box = layout.spectrum
-        ui.button(x,270,50,50,Audio:isPlaying() and 'pause' or 'play',nil,view.toggle,'selected',tr('play pause') .. '    SPACE')
+        ui.button(x,box.y+7,50,50,Audio:isPlaying() and 'pause' or 'play',nil,view.toggle,'selected',tr('play pause') .. '    SPACE')
         local t, total = Audio:getAudioTime(), math.max(0.001,Audio:getRawDuration())
         local hot = ui.target(box.x,box.y,box.w,box.h+12,nil,tr('scrub'),seek)
         local y = box.y + box.h + 4
@@ -145,8 +145,8 @@ function view.status()
     ui.box(c.edge,0,y,WINDOW.w,1)
     ui.icon('folder',34,y+21,c.muted,17)
     ui.text(PATH.usersPath.chart,54,y+21,c.muted,FONT.normal)
-    ui.text(ui.hint or (#menu.chartTab > 0 and tr('drop chart') or ''),layout.rail+50,y+21,c.muted,FONT.normal,900)
-    ui.text('Dakumi   v' .. DAKUMI._VERSION,1340,y+21,c.dim,FONT.normal,230,'right')
+    ui.text(ui.hint or (#menu.chartTab > 0 and tr('drop chart') or ''),layout.rail+50,y+21,c.muted,FONT.normal,WINDOW.w-layout.rail-320)
+    ui.text('Dakumi   v' .. DAKUMI._VERSION,WINDOW.w-260,y+21,c.dim,FONT.normal,230,'right')
 end
 
 return view

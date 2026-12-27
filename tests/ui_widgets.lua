@@ -34,6 +34,15 @@ frame()
 ctx:release(500,500)
 frame()
 assert(volume.value==100)
+local menu=require 'config.layouts.menu'
+for _,size in ipairs({{1600,900},{1440,800},{1920,1080}}) do
+    local m=menu.fit(size[1],size[2])
+    local b=m.chartSelect
+    assert(b.y+b.rows*b.row<=b.actionsY)
+    assert(m.musicSelect.y+m.musicSelect.rows*m.musicSelect.row<=m.status)
+    assert(math.abs(b.columns[6].x+b.columns[6].w-b.x-b.w)<0.001)
+    assert(m.spectrum.x+m.spectrum.w==b.x+b.w)
+end
 local widths=0
 local font={getWidth=function(_,s) widths=widths+1; return #s end}
 local workspace=require 'src.objects.workspace'

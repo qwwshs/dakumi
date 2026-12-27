@@ -1,25 +1,18 @@
--- 标签页系统布局（位于 editTool 下方，与 editTool 同长度同 x 位置）
--- 大部分数值由 tabs:load() 根据 play.layout / editTool.layout 动态计算
--- 这里只定义不依赖运行时的常量与占位值
+local viewport=require 'config.layouts.viewport'
+local play=require 'config.layouts.play'
+local tool=require 'config.layouts.editTool'
+local top=tool.y+tool.h
 return {
-    tabBar = {
-        x = 0, y = 100, w = 1215, h = 70,
-    },
-    scroll = {
-        x = 0, y = 170, w = 1215, h = 22,
-    },
-    region = {
-        y = 192,
-        h = 708,
-    },
-    tabW = 300,
+    tabBar={x=0,y=top,w=play.w,h=viewport.tabH},
+    scroll={x=0,y=top+viewport.tabH,w=play.w,h=viewport.scrollH},
+    region={y=play.y,h=play.h},
+    tabW=play.edit.w,
     plusW = 46,
     titleH = 24,
-    rowH = 0,
-    gutter = require('config.layouts.play').slider.w, -- 多标签页左侧为全曲波形保留位置
+    gutter = play.slider.w, -- 多标签页左侧为全曲波形保留位置
     lane = { 'note', 'x', 'w', 'lpos', 'rpos' },
-    demoW = 900,
-    regionW = 1200,
+    demoW = play.demo.w,
+    regionW = play.w,
 
     -- 标签页内部间距常量
     closeW = 34,       -- 关闭按钮列宽

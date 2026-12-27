@@ -42,7 +42,8 @@ iskeyboard.shift = false -- Shift 键是否按下
 
 --- 窗口信息
 -- w/h: 设计分辨率, scale: 缩放比例, nowW/nowH: 实际窗口尺寸, fullscreen: 是否全屏
-WINDOW           = { w = 1600, h = 900, scale = 1, nowW = 1600, nowH = 900, fullscreen = false }
+local viewport = require 'config.layouts.viewport'
+WINDOW           = { w = viewport.w, h = viewport.h, scale = 1, nowW = viewport.w, nowH = viewport.h, fullscreen = false }
 
 --- 路径配置
 PATH             = {

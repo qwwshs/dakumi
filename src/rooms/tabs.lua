@@ -117,21 +117,21 @@ function tabs:load()
     local ly = self.layout
     local wl = WINDOW or {}
     local pl = play and play.layout
-    local w = wl.w or 1600
-    local h = wl.h or 900
-    local contentW = (pl and (pl.x + pl.w)) or (w - 400 + 20)  -- 1600 - sidebar.w
+    local viewport=require 'config.layouts.viewport'
+    local h = wl.h or viewport.h
+    local contentW = pl and pl.x+pl.w or viewport.content.w
     local toolLayout = require 'config.layouts.editTool'
     local editToolH = toolLayout.h
     local editToolY = toolLayout.y
 
-    ly.tabBar = { x = 0, y = editToolY + editToolH, w = contentW, h = 70 }
-    ly.scroll = { x = 0, y = ly.tabBar.y + ly.tabBar.h, w = contentW, h = 22 }
+    ly.tabBar = { x = 0, y = editToolY + editToolH, w = contentW, h = viewport.tabH }
+    ly.scroll = { x = 0, y = ly.tabBar.y + ly.tabBar.h, w = contentW, h = viewport.scrollH }
     local regionTop = (pl and pl.y) or editToolY + editToolH + ly.tabBar.h + ly.scroll.h
     local regionH = h - regionTop
     ly.region = { y = regionTop, h = regionH }
-    ly.tabW = (pl and pl.edit and pl.edit.w) or 300
-    ly.demoW = (pl and pl.demo and pl.demo.w) or 900
-    ly.regionW = (pl and pl.w) or 1200
+    ly.tabW = (pl and pl.edit and pl.edit.w) or ly.tabW
+    ly.demoW = (pl and pl.demo and pl.demo.w) or ly.demoW
+    ly.regionW = (pl and pl.w) or contentW
 
     self.list = { newTab(0) }
     self.active = 1

@@ -76,26 +76,29 @@ function list:keypressed(key)
 end
 
 function list:draw()
+    local search=layout.search
+    local sx,sy,sw,sh=search.x,search.y,search.w,search.h
+    local cy=sy+sh/2
     ui.box(c.panel,0,layout.header,layout.rail,layout.status-layout.header)
     ui.box(c.edge,layout.rail-1,layout.header,1,layout.status-layout.header)
-    ui.text(i18n:get('songs'),26,111,c.text,FONT.title)
-    ui.text(#self.matches,106,112,c.dim,FONT.body)
-    ui.button(337,93,38,36,'refresh',nil,function() menu:flushed() end,'ghost',i18n:get('flushed') .. '   F5')
+    ui.text(i18n:get('songs'),sx+2,sy-33,c.text,FONT.title)
+    ui.text(#self.matches,sx+82,sy-32,c.dim,FONT.body)
+    ui.button(sx+sw-39,sy-51,38,36,'refresh',nil,function() menu:flushed() end,'ghost',i18n:get('flushed') .. '   F5')
     local active = self.focused
-    local hot = ui.target(24,144,352,40,function() self:search() end)
-    ui.box(c.field,24,144,352,40,20)
-    if active or hot then ui.outline(active and c.accent or c.dim,24,144,352,40,20) end
-    ui.icon('search',45,164,active and c.accent or c.dim,17)
+    local hot = ui.target(sx,sy,sw,sh,function() self:search() end)
+    ui.box(c.field,sx,sy,sw,sh,20)
+    if active or hot then ui.outline(active and c.accent or c.dim,sx,sy,sw,sh,20) end
+    ui.icon('search',sx+21,cy,active and c.accent or c.dim,17)
     if not active and self.query == '' then
-        ui.text(i18n:get('search'),64,164,c.dim)
-        ui.text('Ctrl F',308,164,c.dim,FONT.normal,54,'right')
+        ui.text(i18n:get('search'),sx+40,cy,c.dim)
+        ui.text('Ctrl F',sx+sw-68,cy,c.dim,FONT.normal,54,'right')
     else
         local query = self.query
         if active and elapsed_time%1 < 0.5 then query = query .. '|' end
-        ui.text(query,64,164,c.text,FONT.body,262)
-        ui.button(339,148,32,32,'close',nil,function() self:filter('') end,'ghost')
+        ui.text(query,sx+40,cy,c.text,FONT.body,sw-90)
+        ui.button(sx+sw-37,sy+4,32,32,'close',nil,function() self:filter('') end,'ghost')
     end
-    if #self.matches == 0 then ui.text(i18n:get('no results'),24,244,c.dim) end
+    if #self.matches == 0 then ui.text(i18n:get('no results'),sx,box.y+42,c.dim) end
     local last
     self.first,last=layoutUI.visible(self.first,#self.matches,box.rows)
     for i = self.first,last do
