@@ -178,17 +178,23 @@ local function findEventInRange(eventType, pos, trackId)
     local event_beat_up = CoordinateService:yToBeat(pos - pos_interval)
     local event_beat_down = CoordinateService:yToBeat(pos + pos_interval)
 
-    for i = 1, ChartService:getEventCount() do
+    -- 编辑区按列表顺序叠画，优先选中鼠标正下方最上层的事件。
+    -- 只有没有直接命中时，才用端点附近的容差补选最近的一条。
+    local at = CoordinateService:yToBeat(pos)
+    local closest, candidate, distance = nil, nil, math.huge
+    for i = ChartService:getEventCount(), 1, -1 do
         local isevent = ChartService:getEvent(i)
         local beat1 = isevent:getBeatValue()
         local beat2 = isevent:getBeat2Value() or beat1
         if (isevent:getType() == eventType or isevent:getType() == 'event_group') and
             isevent:getTrack() == trackId and
             math.intersect(beat1, beat2, event_beat_down, event_beat_up) then
-            return i, isevent
+            if beat1 <= at and at <= beat2 then return i, isevent end
+            local gap = math.min(math.abs(at-beat1), math.abs(at-beat2))
+            if gap < distance then closest, candidate, distance = i, isevent, gap end
         end
     end
-    return nil, nil
+    return closest, candidate
 end
 
 -- ============================================================
@@ -507,7 +513,7 @@ end
 -- @tparam number pos 屏幕 Y 坐标
 -- @tparam number|nil trackId 指定轨道（默认 track.track）
 -- @treturn boolean|nil 是否放置成功
-function event:place(eventType, pos, trackId)
+function event:place(eventType, pos, trackId, snappedValue)
     if not table.find(event_type, eventType) and not (ChartService:isEditingEffect() and ChartService:isEffectType(eventType)) then
         log('event type is note')
         return
@@ -561,7 +567,10 @@ function event:place(eventType, pos, trackId)
         end
         -- 将初始值设为当前位置的事件值
         local x, w = event:get(event.local_event:getTrack(), event.local_event:getBeatValue(), true)
-        if eventType == "x" then
+        if snappedValue ~= nil then
+            event.local_event:setFrom(snappedValue)
+            event.local_event:setTo(snappedValue)
+        elseif eventType == "x" then
             event.local_event:setFrom(x)
             event.local_event:setTo(x)
         elseif eventType == "w" then
@@ -577,6 +586,7 @@ function event:place(eventType, pos, trackId)
 
     elseif event.hold_type == 1 then
         -- 放置事件尾
+        if snappedValue ~= nil then event.local_event:setTo(snappedValue) end
         event.local_event:setBeat2({ event_beat[1], event_beat[2], event_beat[3] })
         if event.local_event:getBeat2Value() <= event.local_event:getBeatValue() then
             -- 尾巴比头早或重叠，非法操作
@@ -602,14 +612,13 @@ function event:place(eventType, pos, trackId)
     if event.hold_type == 2 then
         -- 长条放置完成，排序并打开编辑界面
         event:sort()
-        local int_theevent = 1
-        for i = 1, ChartService:getEventCount() do
-            if ChartService:getEvent(i) == event.local_event then
-                int_theevent = i
+        -- Event.__eq 比较内容，同拍同值时必须按对象找到刚放下的事件。
+        for i = ChartService:getEventCount(), 1, -1 do
+            if rawequal(ChartService:getEvent(i), event.local_event) then
+                sidebar:to("event", i)
                 break
             end
         end
-        sidebar:to("event", int_theevent)
         event:cleanUp()
     end
 end

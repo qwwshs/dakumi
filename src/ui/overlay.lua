@@ -146,6 +146,16 @@ local function drawPanel(p)
         end
         local right=key and math.min(132,FONT.normal:getWidth(key)+10) or 0
         local left=p.checked and 34 or 14
+        -- 开关与菜单项共用整行点击区域，nil 表示普通命令。
+        local on=p.switchValue and p.switchValue(i)
+        if on~=nil then
+            local x,cy=b.x+14,y+p.row/2
+            love.graphics.setColor(on and c.primary or c.dim)
+            love.graphics.rectangle('fill',x,cy-8,30,16,8,8,12)
+            love.graphics.setColor(on and c.ink or c.panel)
+            love.graphics.circle('fill',x+(on and 22 or 8),cy,6)
+            left=52
+        end
         if checked then draw.icon('check',b.x+18,y+p.row/2,c.accent,14) end
         draw.text(label,b.x+left,y+p.row/2,disabled and c.dim or c.text,FONT.normal,b.w-left-right-14)
         if key then draw.text(key,b.x+b.w-right-14,y+p.row/2,c.muted,FONT.normal,right,'right') end

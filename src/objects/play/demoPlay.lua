@@ -29,7 +29,6 @@ local skinNames = {
     ['holdBody.png'] = {'holdBody', 'hold_body'},
     ['holdTail.png'] = {'holdTail', 'hold_tail'},
 }
-require('src.objects.play.editorSkin').capture(isImage)
 local ui_tab = nativefs.getDirectoryItems(PATH.usersPath.ui) --得到文件夹下的所有文件
 if ui_tab and #ui_tab > 0 then
     nativefs.mount(PATH.base)
