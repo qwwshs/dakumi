@@ -172,9 +172,9 @@ end
 -- @tparam number trackId 轨道 ID（可选，默认为当前轨道）
 -- @treturn number|nil 找到的事件索引，未找到返回 nil
 -- @treturn table|nil 找到的事件数据
-local function findEventInRange(eventType, pos, trackId)
+local function findEventInRange(eventType, pos, trackId, exact)
     trackId = trackId or track.track
-    local pos_interval = 20 * math.min(denom.scale, 1)
+    local pos_interval = exact and 0 or 20 * math.min(denom.scale, 1)
     local event_beat_up = CoordinateService:yToBeat(pos - pos_interval)
     local event_beat_down = CoordinateService:yToBeat(pos + pos_interval)
 
@@ -195,6 +195,11 @@ local function findEventInRange(eventType, pos, trackId)
         end
     end
     return closest, candidate
+end
+
+-- 放置工具只在鼠标落在事件条内时进入编辑，留出端点旁的空白用于放置。
+function event:hitAt(eventType, pos, trackId)
+    return findEventInRange(eventType, pos, trackId, true)
 end
 
 -- ============================================================

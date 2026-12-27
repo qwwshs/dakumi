@@ -34,23 +34,4 @@ function eventEdit:keypressed(key)
     end
 end
 
-function eventEdit:mousepressed(x,y,button)
-    if button ~= 1 or mouse.y < self.layout.y then
-        return
-    end
-    if tabs and not tabs:isSingle() then
-        local ti, lane = tabs:getLane(mouse.x, mouse.y)
-        if not lane or lane == 'note' then return end
-        local tab = tabs.list[ti]
-        if not tab.edit[lane] then return end
-        fEvent:click(lane, mouse.y, tabs:getTabTrack(tab))
-        messageBox:add("event " .. lane .. " click")
-        return
-    end
-    if trackSequence:getType(mouse.x) ~= 'note' and table.find(trackSequence,trackSequence:getType(mouse.x)) then
-        fEvent:click(trackSequence:getType(mouse.x),mouse.y)
-        messageBox:add("event " .. trackSequence:getType(mouse.x) .. " click")
-    end
-end
-
 return eventEdit

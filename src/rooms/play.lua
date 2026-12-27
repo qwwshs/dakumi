@@ -6,6 +6,7 @@ local ChartService = require("src.services.chartService")
 local CoordinateService = require("src.services.coordinateService")
 local ThemeService = require("src.services.themeService")
 local editState = require("src.utils.editState")
+local preview = require 'src.objects.play.demoPlay'
 local direct = require 'src.objects.play.directEventEditing'
 play.now_all_track_pos = {} --现在所有轨道的属性
 local EffectService = require('src.services.effectService')
@@ -176,6 +177,42 @@ function play:wheelmoved(x, y)
     self('wheelmoved', x, y)
 end
 
+-- 框选和放置工具共享同一套命中规则。放置时未命中不能关闭属性页或取消起点。
+function play:editAt(x, y, index, lane, keepOnMiss)
+    local single = tabs:isSingle()
+    if lane then
+        if not single and not tabs.list[index].edit[lane] then return false end
+        local id = single and track.track or tabs:getTabTrack(tabs.list[index])
+        local kind, hit
+        if lane == 'note' then
+            if ChartService:isEditingEffect() or ChartService:isEditingEventGroup() then return false end
+            kind, hit = 'note', fNote:hitAt(y, id)
+        else
+            kind, hit = 'event', fEvent:hitAt(lane, y, id)
+        end
+        if not hit then
+            if not keepOnMiss then sidebar:to('nil') end
+            return false
+        end
+        sidebar:to(kind, hit)
+    elseif single and self:mouseInDemo() and y >= tabs:previewTop() and y <= settings.judge_line_y then
+        local at = CoordinateService:yToBeat(y)
+        if not direct:selectCurve(x, at) then
+            if ChartService:isEditingEffect() or ChartService:isEditingEventGroup() then return false end
+            local noteIndex = preview:noteAt(x, y, at)
+            if not noteIndex then return false end
+            track:to('track', ChartService:getNote(noteIndex):getTrack())
+            sidebar:to('note', noteIndex)
+        end
+    else
+        return false
+    end
+    fNote:holdCleanUp()
+    fEvent:cleanUp()
+    hold_place = false
+    return true
+end
+
 function play:mousepressed(x, y, button, istouch, presses)
     --限制范围（包含标签条与拖动条）
     if not self:mouseInPlay() then
@@ -200,15 +237,14 @@ function play:mousepressed(x, y, button, istouch, presses)
         return
     end
     self('mousepressed', x, y, button, istouch, presses)
-
-    
-    if button ~= 1 or not self:mouseInDemo() or not tabs:isSingle() or direct.catch_point then return end
+    if button ~= 1 or direct.catch_point then return end
+    if self:editAt(x, y, tabs:getLane(x, y)) then return end
+    if not self:mouseInDemo() or not tabs:isSingle() then return end
     -- 直观模式按鼠标所在拍命中弯曲轨道，普通模式按判定线快照命中。
     local at = AudioService:getCurrentBeat()
     if editState.demoCaptured then
         if y > settings.judge_line_y then return end
         at = CoordinateService:yToBeat(y)
-        if direct:selectCurve(x, at) then return end
     end
     local hits, current = {}, 0
     for _, id in ipairs(fTrack:track_get_all_track()) do
@@ -252,7 +288,7 @@ end
 -- 核心对象留出层间隔，插件可在任意两层之间插入。
 play:addObject(require 'src.objects.play.note', 10)
 play:addObject(require 'src.objects.play.event', 20)
-play:addObject(require 'src.objects.play.demoPlay', 30)
+play:addObject(preview, 30)
 play:addObject(require 'src.objects.play.demoInEdit', 40)
 play:addObject(require 'src.objects.play.denomPlay', 50)
 play:addObject(require 'src.objects.play.demoNowX', 60)

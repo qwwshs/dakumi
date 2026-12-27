@@ -463,7 +463,7 @@ function demoInEdit:drawEditContent(pos, istrack)
         local selectedX = se:getType() == 'event_group' and trackleft.x or trackleft[se:getType()]
         local selectedW = se:getType() == 'event_group' and interval * 4 or interval
         if selectedX then
-            draw.outline(play.colors.judge, selectedX+1, y2, selectedW-2, math.max(3,y-y2), 4)
+            love.graphics.rectangle("fill", selectedX, y2, selectedW, y - y2)
         end
     end
 

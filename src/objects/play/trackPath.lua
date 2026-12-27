@@ -121,6 +121,11 @@ function Path.edges(path)
     end
 end
 
+-- 绘制和鼠标命中使用相同的轨道内边距。
+function Path.noteWidth(width, spacing)
+    return math.min(width, math.max(spacing, width-spacing))
+end
+
 -- 按相邻采样点裁出贴图片段，沿中心线倾斜。保留整张贴图的纵向坐标和九宫格。
 local Skin = require 'src.services.noteSkin'
 function Path.note(path, kind, image, y, height, spacing)
@@ -145,7 +150,7 @@ function Path.note(path, kind, image, y, height, spacing)
                     local _, mid = g.inverseTransformPoint(0,row+h/2)
                     local w = w1+(w2-w1)*(mid-a)/(b-a)
                     if w > 0 then
-                        w = math.min(w, math.max(spacing,w-spacing))
+                        w = Path.noteWidth(w, spacing)
                         g.push('all')
                         g.intersectScissor(0,row,WINDOW.nowW,h)
                         g.translate(x,a)

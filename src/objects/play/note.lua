@@ -39,34 +39,4 @@ function noteEdit:keypressed(key)
     end
 end
 
-function noteEdit:mousepressed(x,y,button)
-    if ChartService:isEditingEventGroup() or ChartService:isEditingEffect() then return end
-    if tabs and not tabs:isSingle() then
-        local ti, lane = tabs:getLane(mouse.x, mouse.y)
-        if lane ~= 'note' then return end
-        local tab = tabs.list[ti]
-        if not tab.edit.note then return end
-        if love.mouse.isDown(1) then -- 选择note 在edit区域
-            local pos = fNote:click(mouse.y, tabs:getTabTrack(tab))
-            if pos then
-                sidebar:to('note',pos)
-                messageBox:add("note click")
-            else
-                sidebar.displayed_content = 'nil'
-            end
-        end
-        return
-    end
-    local track_l,track_r = trackSequence:getRange('note')
-    if trackSequence:getType(mouse.x) == 'note' and love.mouse.isDown(1) then -- 选择note 在edit区域
-        local pos = fNote:click(mouse.y)
-        if pos then
-            sidebar:to('note',pos)
-            messageBox:add("note click")
-        else
-            sidebar.displayed_content = 'nil'
-        end
-    end
-end
-
 return noteEdit

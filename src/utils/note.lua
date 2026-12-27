@@ -26,6 +26,18 @@ function note:holdCleanUp()
     note.local_tab = {}
     note.hold_type = 0
 end
+-- 左键按实际绘制区域命中，避免将旁边空白拍当成音符。
+function note:hitAt(y, trackId)
+    for i = ChartService:getNoteCount(), 1, -1 do
+        local n = ChartService:getNote(i)
+        if n:getTrack() == trackId then
+            local bottom = CoordinateService:toY(n:getBeatValue())
+            local top = n:isHold() and CoordinateService:toY(n:getBeat2Value()) or bottom-settings.note_height
+            if y >= top and y <= bottom then return i end
+        end
+    end
+end
+
 --- 在指定位置查找 note（用于点击选中）
 -- @tparam number pos 屏幕 Y 坐标
 -- @tparam number|nil trackId 指定轨道（默认 track.track）

@@ -55,27 +55,32 @@ function palette:press(x,y)
 end
 
 function palette:use(x,y)
-    if self.active == 'select' or not play:mouseInPlay() or y > settings.judge_line_y
-        or play.pan or tabs:isRenaming() then return false end
+    if self.active == 'select' or not play:mouseInPlay() or play.pan or tabs:isRenaming() then return false end
     local index, lane = tabs:getLane(x,y)
+    if lane and not tabs:isSingle() and not tabs.list[index].edit[lane] then return true end
+    -- 直观编辑先处理控制点，再由 play 选择曲线或音符。
+    if not lane and state.demoCaptured then return self.active == 'delete' end
+    if self.active ~= 'delete' and play:editAt(x, y, index, lane, true) then return true end
+    if y > settings.judge_line_y then return self.active == 'delete' end
     if table.find(event_property_type, self.active) then
         local single = tabs:isSingle()
-        if not lane and not (single and play:mouseInDemo() and not state.demoCaptured) then return false end
+        if not lane and not (single and play:mouseInDemo()) then return false end
         if lane == 'note' or chart:isEditingEffect() then return true end
         if not single and not tabs.list[index].edit[self.active] then return true end
+        if sidebar.displayed_content == 'event' then sidebar:to('nil') end
         local value = not lane and math.roundToPrecision(fTrack:track_get_near_fence_x(), 1000) or nil
         fEvent:place(self.active, y, single and track.track or tabs:getTabTrack(tabs.list[index]), value)
         return true
     end
-    if not lane and tabs:isSingle() and play:mouseInDemo() and not state.demoCaptured then
+    if not lane and tabs:isSingle() and play:mouseInDemo() then
         lane = 'note'
     end
     if not lane then return false end
-    if not tabs:isSingle() and not tabs.list[index].edit[lane] then return true end
     if lane == 'note' and (chart:isEditingEffect() or chart:isEditingEventGroup()) then return false end
     local matches = self.active == 'placeEvent' and lane ~= 'note'
         or self.active ~= 'placeEvent' and lane == 'note'
     if self.active == 'delete' or matches then
+        if sidebar.displayed_content == 'event' then sidebar:to('nil') end
         input:runAction(self.active, edit.keypressed, edit, '')
     end
     return true

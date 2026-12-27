@@ -267,6 +267,9 @@ return function(step, point, tapKey)
         local function place(b,offset)
             click(laneX+(offset or 0),Coord:toY(b))
         end
+        -- 半拍间距为 50 像素，让第二个放置点在第一张贴图上方的空白处。
+        local previousHeight = settings.note_height
+        settings.note_height = 25
         local count = Chart:getNoteCount()
         tool(1)
         place(1)
@@ -309,6 +312,7 @@ return function(step, point, tapKey)
         place(1.5,60)
         place(2)
         assert(not fNote:click(Coord:toY(2),1),'删除工具失败')
+        settings.note_height = previousHeight
         tool(9)
         assert(palette.active=='select')
         press(point,laneX,Coord:toY(0.75),1)
@@ -397,6 +401,67 @@ return function(step, point, tapKey)
         assert(fEvent:click('x',Coord:toY(3.05),1)==5,'相邻端点容差抢走了当前事件')
         assert(fEvent:click('x',Coord:toY(2.95),1)==4)
         print('PASS: 重叠事件的侧栏编辑、曲线、轨道取值、序列化及相邻端点选择')
+        sidebar:to('nil')
+        Chart:setChart({bpm_list={{bpm=120,beat={0,0,1}}},
+            track={['1']={start_x=50,start_w=30}},
+            note={{type='note',track=1,beat={1,0,1}},{type='wipe',track=1,beat={2,0,1}},
+                {type='hold',track=1,beat={3,0,1},beat2={4,0,1}},
+                {type='note',track=2,beat={1,0,1}}},
+            event={{type='x',track=1,beat={1,0,1},beat2={3,0,1},from=20,to=80,
+                trans={type='easings',easings=1,trans={0,0,1,1}}}}})
+        Chart:load()
+        play:updateTracks()
+    elseif step == 188 then
+        local palette = require 'src.objects.editTool.palette'
+        local function hit(x,at,page,index)
+            press(point,x,Coord:toY(at),1)
+            release(1)
+            assert(sidebar.displayed_content==page and sidebar.incoming[1]==index,palette.active..' '..page)
+            assert(fEvent.hold_type==0 and fNote.hold_type==0)
+        end
+        for _,tool in ipairs({'placeNote','placeWipe','placeHold','x','w','lpos','rpos','select'}) do
+            palette:choose(tool)
+            hit(laneX,1+settings.note_height/200,'note',1)
+            hit(laneX+60,2,'event',1)
+            hit(laneX,2,'note',3)
+            hit(laneX,3.5,'note',4)
+            hit(fTrack:to_play_track_x(50),2,'event',1)
+            hit(fTrack:to_play_track_x(50),1,'note',1)
+            assert(palette.active==tool and Chart:getNoteCount()==4 and Chart:getEventCount()==1)
+        end
+        palette:choose('x')
+        tapKey('capslock')
+        assert(directEventEditing.open)
+        hit(fTrack:to_play_track_x(50),2,'event',1)
+        hit(fTrack:to_play_track_x(30),1,'note',1)
+        tapKey('capslock')
+        assert(not directEventEditing.open)
+        press(point,laneX+60,Coord:toY(3.1),1)
+        release(1)
+        assert(fEvent.hold_type==1,'事件端点外的空白应能放置')
+        palette:choose('placeHold')
+        press(point,laneX,Coord:toY(0.5),1)
+        release(1)
+        assert(fNote.hold_type==1)
+        hit(laneX+60,2,'event',1)
+        palette:choose('w')
+        press(point,laneX+120,Coord:toY(1),1)
+        release(1)
+        assert(fEvent.hold_type==1)
+        hit(laneX,1,'note',1)
+        tabs:addTab()
+        tabs.list[2].track=2
+        hit(tabs:windowX(2)+30,1,'note',2)
+        hit(tabs:windowX(1)+90,2,'event',1)
+        tabs:closeTab(2)
+        palette:choose('delete')
+        press(point,laneX+60,Coord:toY(2),1)
+        release(1)
+        assert(Chart:getEventCount()==0 and sidebar.displayed_content~='event')
+        press(point,laneX,Coord:toY(1),1)
+        release(1)
+        assert(Chart:getNoteCount()==3 and sidebar.displayed_content~='note')
+        print('PASS: 非删除工具优先编辑已有音符和事件，空白处放置，删除工具直接删除')
         return true
     end
 end
