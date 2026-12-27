@@ -49,14 +49,21 @@ run=function(fn,t, factory)
     return result
 end
 function Custom.init(resolver) resolve=resolver; cache={} end
-function Custom.validate(source)
+-- 验证和预览都使用独立的受限函数，浏览预设时的采样错误不写入播放缓存。
+function Custom.sample(source,steps)
     local fn,err=compile(source)
-    if not fn then return false,err end
-    for _,t in ipairs({0,0.25,0.5,0.75,1}) do
-        local result,message=run(fn,t)
-        if not result then return false,message end
+    if not fn then return nil,err end
+    local values={}
+    for i=0,steps do
+        local result,message=run(fn,i/steps)
+        if not result then return nil,message end
+        values[i+1]=result
     end
-    return true
+    return values
+end
+function Custom.validate(source)
+    local values,err=Custom.sample(source,4)
+    return values~=nil,err
 end
 function Custom.evaluate(name,t)
     t=finite(t) and math.max(0,math.min(1,t)) or 0

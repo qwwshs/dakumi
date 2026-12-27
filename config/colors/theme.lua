@@ -27,6 +27,8 @@ function colors.setTheme(mode, style)
     local preset = styles[colors.style]
     colors.metrics = preset
     colors.revision = colors.revision+1
+    -- 曲线在深色和浅色卡片上分别使用亮青与深青，可由 workspace.curve 覆盖。
+    colors.curve = mode=='light' and {0.02,0.43,0.49,1} or {0.4,0.85,0.9,1}
     local hex = preset.workspace[mode]
     for name, value in pairs(hex) do
         colors[name] = {tonumber(value:sub(2,3),16)/255, tonumber(value:sub(4,5),16)/255,

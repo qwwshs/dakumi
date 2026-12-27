@@ -1,12 +1,12 @@
 -- 下拉框由宿主布局定位，列表脱离滚动容器绘制。选择结果在所属控件更新时提交。
-local S=require 'src.ui.surface'
 local widgets=require 'src.ui.widgets'
 local ctx = require 'src.ui.controls'
 local overlay = require 'src.ui.overlay'
 local selectBox = {}
 local pending = setmetatable({}, {__mode='k'})
 
-function selectBox.field(id,title,items,checked,choose,multi,popupWidth)
+-- 普通列表和预览网格共用按钮与锚点，弹层内容可在点击时再构造。
+function selectBox.button(id,title)
     local x,y,w,h=widgets.bounds()
     local p=ctx.popup
     local active=p and p.id==id
@@ -15,14 +15,23 @@ function selectBox.field(id,title,items,checked,choose,multi,popupWidth)
     local clicked=widgets.button(caption..(active and '  ▲' or '  ▼'),id)
     if active then
         p.anchor.x,p.anchor.y,p.anchor.w,p.anchor.h=x,y,w,h
+        return nil,p
+    elseif clicked then
+        return {x=x,y=y,w=w,h=h}
+    end
+end
+
+function selectBox.field(id,title,items,checked,choose,multi,popupWidth)
+    local anchor,p=selectBox.button(id,title)
+    if p then
         p.items,p.checked,p.choose,p.width=items,checked,choose,popupWidth
         overlay.place(p)
-    elseif clicked and #items>0 then
-        overlay.show({id=id,width=popupWidth,anchor={x=x,y=y,w=w,h=h},items=items,checked=checked,choose=choose,multi=multi,
+    elseif anchor and #items>0 then
+        overlay.show({id=id,width=popupWidth,anchor=anchor,items=items,checked=checked,choose=choose,multi=multi,
             label=function(i) return ctx.popup.items[i] end})
-        active=true
+        return true
     end
-    return active or false
+    return p~=nil
 end
 
 function selectBox.value(state,items)

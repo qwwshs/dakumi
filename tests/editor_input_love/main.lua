@@ -524,10 +524,12 @@ function love.update(dt)
         tapKey('tab')
         assert(not demo.open and results.prompts == 1, '悬停返回按钮时 Tab 未正常退出预览')
         print('PASS: 预览返回按钮、曲库确认和全屏预览快捷键相互独立')
-    elseif frame > 64 and shortcutCase(frame-64, point, tapKey) then
+    elseif frame > 64 and not results.pickerStart then
+        if shortcutCase(frame-64, point, tapKey) then results.pickerStart=frame end
+    elseif results.pickerStart and require('tests.editor_input_love.trans_picker')(frame-results.pickerStart,point,tapKey) then
         assert(results.prompts == 1, '菜单外点击触发曲库弹窗')
         local report=rawOpen(project..'/.zcode/editor_input_love.txt','w')
-        if report then report:write('PASS: editor input, jump mode/unit, track initial values and history\n'); report:close() end
+        if report then report:write('PASS: editor input, jump mode/unit, track initial values, history and transition picker\n'); report:close() end
         love.event.quit(0)
     end
 end
