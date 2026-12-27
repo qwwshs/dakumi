@@ -1,23 +1,23 @@
 local ctx=require 'src.ui.controls'
 local widgets=require 'src.ui.widgets'
-local y=50
+local S=require 'src.ui.surface'
 mouse={x=40,y=55}
-Nui={widgetBounds=function() return 20,y,100,30 end,button=function() return false end,
-     checkbox=function() end,slider=function() end}
+FONT={normal={}}
 local flag={value=false}
 local volume={value=50}
 local function frame()
     ctx:begin('edit')
-    widgets.begin('settings',{x=20,y=40,w=100,h=100})
-    y=10
+    S.reset()
+    S.begin('settings',{x=20,y=40,w=100,h=100})
+    S.at(0,-30,100,30)
     widgets.button('hidden')
-    y=50
+    S.at(0,10,100,30)
     local clicked=widgets.button('save')
-    y=80
+    S.at(0,40,100,30)
     widgets.checkbox('toggle',flag)
-    y=110
+    S.at(0,70,100,30)
     widgets.slider(0,volume,100,1)
-    widgets.finish()
+    S.finish()
     return clicked
 end
 frame()

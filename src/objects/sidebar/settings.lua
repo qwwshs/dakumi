@@ -227,6 +227,7 @@ function Gsettings:NuiNext()
     if widgets.button(i18n:get('keybind.confirm'),nil,'primary') and KeyCapture:isReady() then KeyCapture:confirm() end
     if widgets.button(i18n:get('keybind.cancel')) then KeyCapture:cancel() end
     S.finish()
+    S.modalEnd=S.count
 end
 
 return Gsettings

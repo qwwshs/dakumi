@@ -12,7 +12,7 @@ function S.color(v)
 end
 function S.reset()
     S.count=0
-    S.modalStart=nil
+    S.modalStart,S.modalEnd=nil,nil
     for i=#S.panels,1,-1 do S.panels[i]=nil end
 end
 function S.emit(fn,...)
@@ -33,8 +33,9 @@ function S.render(modal)
     local sx,sy,sw,sh=g.getScissor()
     local last
     local first=modal and S.modalStart or 1
-    local lastIndex=not modal and S.modalStart and S.modalStart-1 or S.count
+    local lastIndex=modal and S.modalEnd or S.count
     for i=first,lastIndex do
+        if not modal and S.modalStart and i>=S.modalStart and i<=S.modalEnd then goto skip end
         local cmd=S.commands[i]
         if last~=cmd.clip then
             if sx then g.setScissor(sx,sy,sw,sh) else g.setScissor() end
@@ -42,6 +43,7 @@ function S.render(modal)
             if last then draw.clip(last.x,last.y,last.w,last.h) end
         end
         cmd.fn(unpack(cmd,1,cmd.n))
+        ::skip::
     end
     for i=#S.commands,S.count+1,-1 do S.commands[i]=nil end
     g.pop()
@@ -101,6 +103,7 @@ function S.remaining()
     return math.max(1,p.clip.y+p.clip.h-p.py-p.y)
 end
 function S.label(value,align,fg)
+    if value==S then value,align=align,nil end
     local x,y,w,h,visible=S.next()
     if visible and value~='' then
         local draw=require 'src.objects.workspace'

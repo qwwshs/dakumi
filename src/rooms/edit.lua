@@ -59,7 +59,7 @@ function edit:inputBeforeUI(method, x, y, button)
     if method == 'mousepressed' then
         -- 下拉框覆盖标签条时先让 Nuklear 处理选项及外部点击。
         if editTool.menuOpen or palette.filterOpen or editTool:getObject('noteOptions').open then return false end
-        return tabs:handleRulerToggleClick(x,y,button) or tabs:handleTitleClick(x,y,button)
+        return tabs:handleTitleClick(x,y,button)
     end
     if method == 'keypressed' and tabs:isRenaming() then
         tabs:keypressed(x)

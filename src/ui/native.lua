@@ -1,4 +1,5 @@
 -- 文本输入和外部插件保留 Nuklear 后端，坐标由自研布局决定。
+local controls=require 'src.ui.controls'
 local native={}
 local style={window={background='#00000000',['fixed background']='#00000000',
     padding={x=0,y=0},spacing={x=0,y=0},border=0}}
@@ -14,6 +15,15 @@ function native.field(p,x,y,w,h,kind,model)
     end
     if not p.open then return 'inactive',false end
     Nui:layoutSpacePush(x-r.x,y-r.y,w,h)
+    local point=controls.focusPoint
+    if point and point.x>=x and point.x<x+w and point.y>=y and point.y<y+h
+        and point.x>=r.x and point.x<r.x+r.w and point.y>=r.y and point.y<r.y+r.h then
+        controls.focusPoint=nil
+        if controls.text~=model then
+            Nui:windowSetFocus('fields-'..p.name)
+            Nui:editFocus()
+        end
+    end
     if p.focus then
         Nui:windowSetFocus('fields-'..p.name)
         Nui:editFocus()

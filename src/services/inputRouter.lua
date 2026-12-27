@@ -130,6 +130,7 @@ function Router:dispatch(method, ...)
             return true
         end
         local consumed = self:ui(method, ...)
+        if controls and button==1 then controls.focusPoint={x=x,y=y} end
         self.buttons[button] = (modal or consumed) and 'ui' or 'scene'
         s.mouse.down = true
         if not modal and not consumed then self:scene(method, x, y, button, args[4], args[5]) end
