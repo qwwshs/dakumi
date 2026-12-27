@@ -5,7 +5,8 @@ local shortcuts = require 'src.objects.play.shortcuts'
 local ChartService = require("src.services.chartService")
 local CoordinateService = require("src.services.coordinateService")
 local ThemeService = require("src.services.themeService")
-local editState = require("src.utils.editState") -- 插件接管交互的状态（核心持有）
+local editState = require("src.utils.editState")
+local direct = require 'src.objects.play.directEventEditing'
 play.now_all_track_pos = {} --现在所有轨道的属性
 local EffectService = require('src.services.effectService')
 play.effect = {} -- 按轨道编号保存当前效果
@@ -191,9 +192,7 @@ function play:mousepressed(x, y, button, istouch, presses)
         -- 以下层实际单选结果为准，不重复检测音符和事件。
         local click = {}
         self('mousepressed', x, y, button, istouch, presses, click)
-        local directMenu = editState.demoCaptured and tabs:isSingle() and self:mouseInDemo()
-            and sidebar.displayed_content == 'event' and y >= tabs.layout.region.y
-        if not directMenu and not tabs:isRenaming() and not love.mouse.isDown(1) and y <= settings.judge_line_y then
+        if not tabs:isRenaming() and not love.mouse.isDown(1) and y <= settings.judge_line_y then
             if click.handled then
                 self.rightPress = {x=x,y=y,time=love.timer.getTime()}
             else shortcuts:show(x, y) end
@@ -203,35 +202,28 @@ function play:mousepressed(x, y, button, istouch, presses)
     self('mousepressed', x, y, button, istouch, presses)
 
     
-    if self:mouseInDemo() and love.mouse.isDown(1) and not editState.demoCaptured and tabs:isSingle() then -- 选择轨道 在demo区域
-        messageBox:add("track click")
-        local local_track = {}
-        for i = 1, ChartService:getEventCount() do                                   --点击轨道进入轨道的编辑事件
-            local e = ChartService:getEvent(i)
-            if not table.find(local_track, e:getTrack()) then --不存在 记录
-                local track_x, track_w = fEvent:get(e:getTrack(), AudioService:getCurrentBeat())
-                track_x, track_w = fTrack:to_play_track(track_x, track_w)
-                if math.intersect(x, x, track_x, track_w + track_x) then
-                    local_track[#local_track + 1] = e:getTrack()
-                end
-            end
-            if e:getBeatValue() > AudioService:getCurrentBeat() then
-                break
-            end
+    if button ~= 1 or not self:mouseInDemo() or not tabs:isSingle() or direct.catch_point then return end
+    -- 直观模式按鼠标所在拍命中弯曲轨道，普通模式按判定线快照命中。
+    local at = AudioService:getCurrentBeat()
+    if editState.demoCaptured then
+        if y > settings.judge_line_y then return end
+        at = CoordinateService:yToBeat(y)
+        if direct:selectCurve(x, at) then return end
+    end
+    local hits, current = {}, 0
+    for _, id in ipairs(fTrack:track_get_all_track()) do
+        local left, width = fTrack:to_play_track(fEvent:get(id, at))
+        local zero = width == 0 and ChartService:getTrackField(id, 'w0thenShow') == 1
+        if (width ~= 0 and math.intersect(x, x, left, left+width)) or (zero and math.abs(x-left)<=3) then
+            hits[#hits+1] = id
+            if id == track.track then current = #hits end
         end
-        for i = 1, #local_track do
-            if local_track[i] == track.track then --这么写的意义是为了多轨道重叠的时候能顺利的选到全部轨道
-                if i + 1 <= #local_track then
-                    track:to('track', local_track[i + 1])
-                    break
-                else
-                    track:to('track', local_track[1])
-                    break
-                end
-            elseif not table.find(local_track, track.track) then --没点到当前轨道
-                track:to('track', local_track[i])
-                break
-            end
+    end
+    if #hits > 0 then
+        local nextId = hits[current % #hits + 1]
+        if nextId ~= track.track and track:to('track', nextId) ~= false
+            and editState.demoCaptured and sidebar.displayed_content == 'event' then
+            sidebar:to('nil')
         end
     end
 end
@@ -267,4 +259,6 @@ play:addObject(require 'src.objects.play.demoNowX', 60)
 play:addObject(require 'src.objects.play.slider', 80)
 hit = require 'src.objects.play.hit'
 play:addObject(hit, 120)
+play:addObject(direct, 130)
+_G.directEventEditing = direct -- 兼容读取原对象的扩展
 return play

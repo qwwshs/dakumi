@@ -6,7 +6,7 @@ local AudioService = require('src.services.audioService')
 local safeInput = require("src.utils.safeInput")
 --event界面
 local ChartService = require("src.services.chartService")
-local editState = require("src.utils.editState") -- 插件拖拽状态（核心持有）
+local editState = require("src.utils.editState") -- 直观编辑拖拽状态
 local Gevent = group:new('event')
 Gevent.type = "event"
 Gevent.layout = require 'config.layouts.sidebar'.event

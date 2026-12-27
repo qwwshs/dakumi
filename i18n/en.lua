@@ -240,6 +240,8 @@ return {
     ["Whether to offset the previously written event value"] = "Whether to offset the previously written event value",  
 
     -- direct event editing
+    ['direct event editing open'] = 'Direct editing on',
+    ['direct event editing close'] = 'Direct editing off',
     ['add control point'] = 'add control point',
     ['delete control point'] = 'delete control point',
     ['switch trans type'] = 'switch trans type',

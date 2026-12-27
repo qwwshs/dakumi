@@ -4,6 +4,8 @@ local ChartService = require("src.services.chartService")
 local NoteSkin = require("src.services.noteSkin")
 local draw = require 'src.objects.workspace'
 local grid = require 'src.objects.play.denomPlay'
+local editState = require 'src.utils.editState'
+local TrackPath = require 'src.objects.play.trackPath'
 local EffectService = require('src.services.effectService')
 local ThemeService = require("src.services.themeService")
 local demoPlay = object:new("demoPlay")
@@ -95,34 +97,34 @@ function demoPlay:draw()
     if showGrid then draw.clip(layout.x, previewTop, layout.w, WINDOW.h-previewTop) end
     love.graphics.translate(ex, ey)
 
-    for i = 1, #all_track do                                      --轨道底板绘制
-        local effect = play:get_effect(all_track[i])
+    -- 只有单页直观编辑沿时间轴展开。判定线、轨号和全屏预览保留当前拍的位置。
+    local paths = showGrid and editState.demoCaptured and previewTop < judgePos
+        and TrackPath.build(all_track, previewTop, judgePos)
+    if paths then love.graphics.setLineJoin('bevel') end
+    for _, id in ipairs(all_track) do
+        local effect, pos = play:get_effect(id), all_track_pos[id]
         love.graphics.setColor(0, 0, 0, 0.5 * effect.track_alpha / 100)
-        local x, w = all_track_pos[all_track[i]].track_x, all_track_pos[all_track[i]].track_w
-        x = x * sw
-        w = w * sw
-        if w ~= 0 then
-            love.graphics.rectangle("fill", x, 0, w, judgePos * sh)
+        if paths and paths[id] then
+            TrackPath.fill(paths[id])
+        elseif pos.track_w ~= 0 then
+            love.graphics.rectangle("fill", pos.track_x * sw, 0, pos.track_w * sw, judgePos * sh)
         end
     end
 
-    for i = 1, #all_track do --轨道侧线绘制
-        local effect = play:get_effect(all_track[i])
-        local track_w0thenShow = ChartService:getTrackField(all_track[i], 'w0thenShow')
-
-        local x, w = all_track_pos[all_track[i]].track_x, all_track_pos[all_track[i]].track_w
-        x = x * sw
-        w = w * sw
-        if track.track == all_track[i] and (not demo.open) then      --选择到的底板
+    for _, id in ipairs(all_track) do
+        local effect, pos = play:get_effect(id), all_track_pos[id]
+        local x, w = pos.track_x * sw, pos.track_w * sw
+        local path = paths and paths[id]
+        if track.track == id and not demo.open then
             love.graphics.setColor(play.colors.white_dim)
-            love.graphics.rectangle("fill", x, 0, w, WINDOW.h)
+            if path then TrackPath.fill(path)
+            else love.graphics.rectangle("fill", x, 0, w, WINDOW.h) end
         end
-        if w ~= 0 then
-            love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)  --侧线
-            love.graphics.rectangle("line", x, 0, w, WINDOW.h)
-        elseif w == 0 and track_w0thenShow == 1 then
-            love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)  --侧线
-            love.graphics.rectangle("line", x, 0, 0.01, WINDOW.h)
+        love.graphics.setColor(1, 1, 1, effect.track_line_alpha / 100)
+        if path then
+            TrackPath.edges(path)
+        elseif w ~= 0 or ChartService:getTrackField(id, 'w0thenShow') == 1 then
+            love.graphics.rectangle("line", x, 0, w ~= 0 and w or 0.01, WINDOW.h)
         end
     end
 
@@ -248,18 +250,22 @@ function demoPlay:draw()
                 x = x - w / 2
                 if isnote:isHold() and isnote:getBeatValue() <= nowBeat and isnote:getBeat2Value() > nowBeat then y = judgePos end     --hold头保持在线上
 
+                local path = paths and paths[trackId]
+                local function part(kind, image, pos, height, angle)
+                    if path then TrackPath.note(path, kind, image, pos, height, spacing)
+                    else NoteSkin.draw(kind, image, x, pos, w, height, angle) end
+                end
                 if not isnote:isHold() then
-                    NoteSkin.draw(isnote:getType(), self.ui[isnote:getType()], x, y - note_h,
-                        w, note_h, effect.note_rotate)
-                else                                                                                                                                  --hold
-                    NoteSkin.draw('hold_head', self.ui.hold, x, y - note_h, w, note_h)
-                    NoteSkin.draw('hold_body', self.ui.holdBody, x, y2 + note_h, w, y - y2 - note_h * 2)
-                    NoteSkin.draw('hold_tail', self.ui.holdTail, x, y2, w, note_h)
+                    part(isnote:getType(), self.ui[isnote:getType()], y-note_h, note_h, effect.note_rotate)
+                else
+                    part('hold_head', self.ui.hold, y-note_h, note_h)
+                    part('hold_body', self.ui.holdBody, y2+note_h, y-y2-note_h*2)
+                    part('hold_tail', self.ui.holdTail, y2, note_h)
                     if isnote:getNoteHead() == 1 then
-                        NoteSkin.draw('note', self.ui.note, x, y - note_h, w, note_h, effect.note_rotate)
+                        part('note', self.ui.note, y-note_h, note_h, effect.note_rotate)
                     end
                     if isnote:getWipeHead() == 1 then
-                        NoteSkin.draw('wipe', self.ui.wipe, x, y - note_h, w, note_h, effect.note_rotate)
+                        part('wipe', self.ui.wipe, y-note_h, note_h, effect.note_rotate)
                     end
                 end
             end
