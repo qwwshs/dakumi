@@ -403,7 +403,7 @@ return function(step, point, tapKey)
         print('PASS: 重叠事件的侧栏编辑、曲线、轨道取值、序列化及相邻端点选择')
         sidebar:to('nil')
         Chart:setChart({bpm_list={{bpm=120,beat={0,0,1}}},
-            track={['1']={start_x=50,start_w=30}},
+            track={['1']={start_x=50,start_w=30},['2']={start_x=50,start_w=30}},
             note={{type='note',track=1,beat={1,0,1}},{type='wipe',track=1,beat={2,0,1}},
                 {type='hold',track=1,beat={3,0,1},beat2={4,0,1}},
                 {type='note',track=2,beat={1,0,1}}},
@@ -413,6 +413,17 @@ return function(step, point, tapKey)
         play:updateTracks()
     elseif step == 188 then
         local palette = require 'src.objects.editTool.palette'
+        -- 两条轨道重叠，左侧音符不能拦截切轨，也不能让放置工具误放。
+        local function cycle(value,at)
+            for _,id in ipairs({2,1}) do
+                press(point,fTrack:to_play_track_x(value),Coord:toY(at),1)
+                release(1)
+                assert(track.track==id and sidebar.displayed_content~='note',
+                    palette.active..' 在游玩区点到音符后未轮选到轨道 '..id)
+                assert(fEvent.hold_type==0 and fNote.hold_type==0)
+                assert(#clipboard.tab.note==0 and #clipboard.tab.event==0)
+            end
+        end
         local function hit(x,at,page,index)
             press(point,x,Coord:toY(at),1)
             release(1)
@@ -426,14 +437,23 @@ return function(step, point, tapKey)
             hit(laneX,2,'note',3)
             hit(laneX,3.5,'note',4)
             hit(fTrack:to_play_track_x(50),2,'event',1)
-            hit(fTrack:to_play_track_x(50),1,'note',1)
+            cycle(50,1)   -- Note
+            cycle(56,2)   -- Wipe，避开当前轨道的事件曲线
+            cycle(50,3.5) -- Hold 中段
             assert(palette.active==tool and Chart:getNoteCount()==4 and Chart:getEventCount()==1)
         end
+        -- 单击不选音符，仍能从 Hold 中间拖出选框。
+        press(point,fTrack:to_play_track_x(48),Coord:toY(3.25),1)
+        point(fTrack:to_play_track_x(52),Coord:toY(3.75))
+        release(1)
+        assert(clipboard.tab.pos=='play' and #clipboard.tab.note==1 and clipboard.tab.note[1]:isHold())
+        clipboard:clearSelection()
+        track:to('track',1)
         palette:choose('x')
         tapKey('capslock')
         assert(directEventEditing.open)
         hit(fTrack:to_play_track_x(50),2,'event',1)
-        hit(fTrack:to_play_track_x(30),1,'note',1)
+        cycle(56,2)
         tapKey('capslock')
         assert(not directEventEditing.open)
         press(point,laneX+60,Coord:toY(3.1),1)
@@ -461,7 +481,7 @@ return function(step, point, tapKey)
         press(point,laneX,Coord:toY(1),1)
         release(1)
         assert(Chart:getNoteCount()==3 and sidebar.displayed_content~='note')
-        print('PASS: 非删除工具优先编辑已有音符和事件，空白处放置，删除工具直接删除')
+        print('PASS: 游玩区单击音符轮选轨道，编辑列点选属性，空白处放置，删除工具直接删除')
         local palette = require 'src.objects.editTool.palette'
         palette:choose('placeHold')
         require('src.objects.editTool.effectMode'):toggle()

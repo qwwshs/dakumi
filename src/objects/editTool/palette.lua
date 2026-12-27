@@ -67,7 +67,7 @@ function palette:use(x,y)
     if self.active == 'select' or not play:mouseInPlay() or play.pan or tabs:isRenaming() then return false end
     local index, lane = tabs:getLane(x,y)
     if lane and not tabs:isSingle() and not tabs.list[index].edit[lane] then return true end
-    -- 直观编辑先处理控制点，再由 play 选择曲线或音符。
+    -- 直观编辑先处理控制点，再由 play 选择曲线或切换轨道。
     if not lane and state.demoCaptured then return self.active == 'delete' end
     if self.active ~= 'delete' and play:editAt(x, y, index, lane, true) then return true end
     if y > settings.judge_line_y then return self.active == 'delete' end

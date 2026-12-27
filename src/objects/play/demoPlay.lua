@@ -70,11 +70,10 @@ end
 function demoPlay:resetTraversal()
 end
 
--- 仅在单页编辑预览中调用，按绘制层级选择鼠标下可见的音符。
-function demoPlay:noteAt(x, y, at)
+-- 放置工具只需判断是否点在音符上，重叠时由游玩区按轨道轮选。
+function demoPlay:hasNoteAt(x, y, at)
     local now = AudioService:getCurrentBeat()
     local positionBeat = editState.demoCaptured and at or now
-    local index, highest = nil, -math.huge
     for i = ChartService:getNoteCount(), 1, -1 do
         local n = ChartService:getNote(i)
         local first = n:getBeatValue()
@@ -82,18 +81,12 @@ function demoPlay:noteAt(x, y, at)
         local top = settings.judge_line_y - (last-now)*denom.scale*100
         if not n:isHold() then top = top-settings.note_height end
         if last >= now and at >= first and y >= top then
-            local id = n:getTrack()
-            local z = ChartService:getTrackField(id, 'zindex') or 0
-            if z > highest then
-                local left, width = fTrack:to_play_track(fEvent:get(id, positionBeat))
-                local half = TrackPath.noteWidth(math.abs(width), 20)/2
-                if half > 0 and math.abs(x-left-width/2) <= half then
-                    index, highest = i, z
-                end
-            end
+            local left, width = fTrack:to_play_track(fEvent:get(n:getTrack(), positionBeat))
+            local half = TrackPath.noteWidth(math.abs(width), 20)/2
+            if half > 0 and math.abs(x-left-width/2) <= half then return true end
         end
     end
-    return index
+    return false
 end
 
 function demoPlay:draw()

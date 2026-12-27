@@ -177,8 +177,8 @@ function play:wheelmoved(x, y)
     self('wheelmoved', x, y)
 end
 
--- 框选和放置工具共享同一套命中规则。放置时未命中不能关闭属性页或取消起点。
-function play:editAt(x, y, index, lane, keepOnMiss)
+-- 编辑列可点选音符与事件，游玩区只编辑事件曲线。放置时未命中要保留起点。
+function play:editAt(x, y, index, lane, placing)
     local single = tabs:isSingle()
     if lane then
         if not single and not tabs.list[index].edit[lane] then return false end
@@ -191,18 +191,17 @@ function play:editAt(x, y, index, lane, keepOnMiss)
             kind, hit = 'event', fEvent:hitAt(lane, y, id)
         end
         if not hit then
-            if not keepOnMiss then sidebar:to('nil') end
+            if not placing then sidebar:to('nil') end
             return false
         end
         sidebar:to(kind, hit)
     elseif single and self:mouseInDemo() and y >= tabs:previewTop() and y <= settings.judge_line_y then
         local at = CoordinateService:yToBeat(y)
         if not direct:selectCurve(x, at) then
-            if ChartService:isEditingEffect() or ChartService:isEditingEventGroup() then return false end
-            local noteIndex = preview:noteAt(x, y, at)
-            if not noteIndex then return false end
-            track:to('track', ChartService:getNote(noteIndex):getTrack())
-            sidebar:to('note', noteIndex)
+            -- 框选工具直接走下方切轨逻辑。放置工具仅检查音符占位，避免切轨时误放。
+            if not placing or ChartService:isEditingEffect() or ChartService:isEditingEventGroup() then return false end
+            if not preview:hasNoteAt(x, y, at) then return false end
+            self:selectTrackAt(x, y)
         end
     else
         return false
@@ -240,6 +239,10 @@ function play:mousepressed(x, y, button, istouch, presses)
     if button ~= 1 or direct.catch_point then return end
     if self:editAt(x, y, tabs:getLane(x, y)) then return end
     if not self:mouseInDemo() or not tabs:isSingle() then return end
+    self:selectTrackAt(x, y)
+end
+
+function play:selectTrackAt(x, y)
     -- 直观模式按鼠标所在拍命中弯曲轨道，普通模式按判定线快照命中。
     local at = AudioService:getCurrentBeat()
     if editState.demoCaptured then
