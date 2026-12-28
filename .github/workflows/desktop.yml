@@ -25,8 +25,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
-      HOMEBREW_NO_AUTO_UPDATE: '1'
-      HOMEBREW_NO_INSTALL_CLEANUP: '1'
       ALSOFT_DRIVERS: "null"
       DAKUMI_IME_TEST: '1'
       PYTHONUTF8: "1"
@@ -89,22 +87,29 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth libgl1 libopenal1 libsdl2-2.0-0 libmodplug1 libavformat-dev libavcodec-dev libswscale-dev ffmpeg
+          sudo apt-get install -y xvfb xauth libgl1 libopenal1 libsdl2-2.0-0 libmodplug1 nasm pkg-config ffmpeg
           curl -fLsS --retry 3 -o deps/love https://github.com/love2d/love/releases/download/11.4/love-11.4-x86_64.AppImage
+          echo "e5213d08a07c3d6b06ec6ac297fb316a211ad6624ebae6a0c171e32b5d53ba6f  deps/love" | sha256sum -c -
           (cd deps && chmod +x love && ./love --appimage-extract >/dev/null)
           echo "LOVE_BIN=$PWD/deps/squashfs-root/AppRun" >> "$GITHUB_ENV"
           cc -fPIC -shared -O2 -Ideps/jit/src deps/ui/src/nuklear_love.c -lm -o nuklear.so
-          cc -fPIC -shared -O3 src/video/encoder.c -lavformat -lavcodec -lavutil -lswscale -lm -o src/video/dakumi_video.so
       - name: macOS modules and LÖVE 11.4
         if: runner.os == 'macOS'
         run: |
-          brew list --versions ffmpeg || brew install ffmpeg
+          python -m pip install --only-binary=:all: av==14.2.0
           curl -fLsS --retry 3 -o deps/love.zip https://github.com/love2d/love/releases/download/11.4/love-11.4-macos.zip
+          echo "04896021cbe5f1f8548f26d2ab9251128699510d2676a6ef3d544a3d99d6f7c0  deps/love.zip" | shasum -a 256 -c -
           ditto -xk deps/love.zip deps
           echo "LOVE_BIN=$PWD/deps/love.app/Contents/MacOS/love" >> "$GITHUB_ENV"
           cc -bundle -undefined dynamic_lookup -O2 -Ideps/jit/src deps/ui/src/nuklear_love.c -o nuklear.so
-          ff=$(brew --prefix ffmpeg)
-          cc -dynamiclib -O3 src/video/encoder.c -I"$ff/include" -L"$ff/lib" -lavformat -lavcodec -lavutil -lswscale -o src/video/dakumi_video.dylib
+      - uses: actions/cache@v4
+        if: runner.os != 'Windows'
+        with:
+          path: deps/media
+          key: media-${{ matrix.target }}-${{ hashFiles('scripts/build/media.sh') }}
+      - name: Build standalone video module
+        if: runner.os != 'Windows'
+        run: bash scripts/build/media.sh
       - name: Stage application
         run: python scripts/build/package.py
       - name: Software OpenGL for Windows tests only

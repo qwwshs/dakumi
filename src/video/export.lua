@@ -2,7 +2,8 @@ local fs=love and love.filesystem
 local json=require 'src.utils.dkjson'
 local Audio=require 'src.services.audioService'
 local Chart=require 'src.services.chartService'
-local M={status='缺少 FFmpeg 时会自动下载并校验。'}
+local M={status=love.system.getOS()=='Windows' and '缺少 FFmpeg 时会自动下载并校验。'
+    or '发行包已内置 FFmpeg 编码库。'}
 local job,elapsed
 function M.running() return job~=nil end
 function M.cancel(wait)

@@ -10,6 +10,8 @@ local codecs={{'CPU · x264','libx264'},{'NVIDIA · NVENC','h264_nvenc'},
     {'AMD · AMF','h264_amf'},{'Intel · QSV','h264_qsv'}}
 if love.system.getOS()=='OS X' then
     codecs={codecs[1],{'Apple · VideoToolbox','h264_videotoolbox'}}
+elseif love.system.getOS()=='Linux' then
+    codecs={codecs[1],codecs[2]}
 end
 local function bounds()
     return {x=(WINDOW.w-520)/2,y=(WINDOW.h-426)/2,w=520,h=426}

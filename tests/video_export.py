@@ -1,6 +1,7 @@
 """桌面后台渲染回归。使用静音和单个音符，独立临时编辑器目录。"""
 import os
 import sys
+import wave
 import json
 import shutil
 import subprocess
@@ -99,8 +100,9 @@ love.errorhandler=report
 ''' + editor + '''
 love.errorhandler=report
 ''' + HARNESS, encoding='utf8')
-    subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc', '-t', '2', 'silent.wav'],
-                   cwd=app, check=True)
+    with wave.open(str(app/'silent.wav'), 'wb') as wav:
+        wav.setparams((2, 2, 44100, 0, 'NONE', ''))
+        wav.writeframes(bytes(2 * 44100 * 4))
     # 使用系统 LÖVE，验证输出与 users/chart 同根，不依赖运行库安装目录的写权限。
     result = subprocess.run([os.environ.get('LOVE_BIN','love'), '.'], cwd=app, timeout=120)
     if result.returncode:
@@ -111,12 +113,22 @@ love.errorhandler=report
     result.check_returncode()
     video = Path((app / 'result.txt').read_text('utf8')) / 'video.mp4'
     assert video.resolve().parents[1] == app.resolve()/'users/export/video'
-    streams = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams',
-                                                 '-of', 'json', video]))['streams']
-    assert [s['codec_name'] for s in streams] == ['h264', 'aac']
-    assert int(streams[0]['nb_frames']) == 63
-    samples = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', video, '-ac', '1',
-                                      '-ar', '8000', '-f', 's16le', '-'])
+    if sys.platform == 'darwin':
+        # Intel 和 Apple 芯片测试机使用相同的解码库，避免依赖 Homebrew。
+        import av
+        with av.open(str(video)) as media:
+            assert [st.codec_context.name for st in media.streams] == ['h264', 'aac']
+            assert media.streams.video[0].frames == 63
+            mono = av.AudioResampler(format='s16', layout='mono', rate=8000)
+            samples = b''.join(bytes(f.planes[0])[:f.samples*2]
+                               for frame in media.decode(audio=0) for f in mono.resample(frame))
+    else:
+        streams = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams',
+                                                     '-of', 'json', video]))['streams']
+        assert [s['codec_name'] for s in streams] == ['h264', 'aac']
+        assert int(streams[0]['nb_frames']) == 63
+        samples = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', video, '-ac', '1',
+                                          '-ar', '8000', '-f', 's16le', '-'])
     import array
     pcm = array.array('h', samples)
     assert max(map(abs, pcm[:3400])) < 50

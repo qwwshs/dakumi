@@ -35,6 +35,8 @@ if win:
                 z.write(path, path.relative_to(data))
     shutil.rmtree(data)
 else:
+    shutil.copytree('deps/media/source', root/'media-source')
+    shutil.copy('scripts/build/media.sh', root/'media-source')
     if mac:
         shutil.copytree('deps/love.app', root/'love.app', symlinks=True)
         binary = './love.app/Contents/MacOS/love'
