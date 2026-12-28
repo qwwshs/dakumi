@@ -48,6 +48,8 @@ jobs:
           New-Item -ItemType Directory -Path .zcode/runtime -Force | Out-Null
           Invoke-WebRequest -Uri https://github.com/love2d/love/releases/download/11.4/love-11.4-win64.zip -OutFile .zcode/runtime/love.zip
           Expand-Archive -LiteralPath .zcode/runtime/love.zip -DestinationPath .zcode/runtime
+      - name: 为无显示器的测试机提供软件 OpenGL
+        run: ./scripts/build/mesa.ps1 .zcode/runtime/love-11.4-win64
       - name: 原生 Nuklear 编辑输入回归
         shell: pwsh
         run: |

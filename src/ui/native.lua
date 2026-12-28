@@ -30,7 +30,17 @@ function native.field(p,x,y,w,h,kind,model)
         Nui:editSetSelection(0,p.focus)
         p.focus=nil
     end
-    return require('src.ui.textField').edit(kind,model)
+    local state,changed=require('src.ui.textField').edit(kind,model)
+    if controls.text==model then
+        local scale=WINDOW.scale
+        local left=(WINDOW.nowW-WINDOW.w*scale)/2+x*scale
+        local top=(WINDOW.nowH-WINDOW.h*scale)/2+y*scale
+        if native.active~=model or left~=native.left or top~=native.top or scale~=native.scale then
+            love.keyboard.setTextInput(true,left,top,w*scale,h*scale)
+            native.active,native.left,native.top,native.scale=model,left,top,scale
+        end
+    elseif native.active==model then native.active=nil end
+    return state,changed
 end
 function native.finish(p)
     p.host=false

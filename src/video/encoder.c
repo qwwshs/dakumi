@@ -1,11 +1,15 @@
-// Windows x64。由 LÖVE 的独立渲染进程加载，所有帧和采样均由 Lua 提供。
+// 由 LÖVE 的独立渲染进程加载，所有帧和采样均由 Lua 提供。
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/opt.h>
 #include <libswscale/swscale.h>
 #include <math.h>
 #include <string.h>
+#ifdef _WIN32
 #define API __declspec(dllexport)
+#else
+#define API __attribute__((visibility("default")))
+#endif
 #define TRY(expr) do { int rc=(expr); if(rc<0) return rc; } while(0)
 
 typedef struct {
@@ -14,7 +18,7 @@ typedef struct {
     AVStream *vs,*as;
     AVFrame *vf,*af;
     AVPacket *packet;
-    SwsContext *convert;
+    struct SwsContext *convert;
     int64_t samples;
 } Writer;
 
@@ -63,7 +67,12 @@ API int dk_open(Writer *w,const char *path,const char *encoder,int width,int hei
     if (!w->convert) return AVERROR(EINVAL);
     a->sample_rate=af->sample_rate=48000;
     a->sample_fmt=af->format=AV_SAMPLE_FMT_FLTP;
+#if LIBAVCODEC_VERSION_MAJOR >= 59
     a->ch_layout=af->ch_layout=(AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO;
+#else
+    a->channel_layout=af->channel_layout=AV_CH_LAYOUT_STEREO;
+    a->channels=af->channels=2;
+#endif
     a->time_base=w->as->time_base=(AVRational){1,48000};
     a->bit_rate=192000;
     a->flags|=AV_CODEC_FLAG_GLOBAL_HEADER;

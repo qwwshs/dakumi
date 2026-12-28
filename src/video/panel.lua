@@ -8,6 +8,9 @@ local width,height,fps={value='1920'},{value='1080'},{value='60'}
 local hits,selected=true,1
 local codecs={{'CPU · x264','libx264'},{'NVIDIA · NVENC','h264_nvenc'},
     {'AMD · AMF','h264_amf'},{'Intel · QSV','h264_qsv'}}
+if love.system.getOS()=='OS X' then
+    codecs={codecs[1],{'Apple · VideoToolbox','h264_videotoolbox'}}
+end
 local function bounds()
     return {x=(WINDOW.w-520)/2,y=(WINDOW.h-426)/2,w=520,h=426}
 end
@@ -71,7 +74,7 @@ function panel.update()
     S.label(export.status,nil,c.accent)
     S.at(24,364,222,38)
     if export.directory then
-        if widgets.button('打开导出目录') then love.system.openURL('file:///'..export.directory) end
+        if widgets.button('打开导出目录') then love.system.openURL((export.directory:sub(1,1)=='/' and 'file://' or 'file:///')..export.directory) end
     else S.label(PATH.usersPath.export..'video/',nil,c.muted) end
     S.at(258,364,238,38)
     if export.running() then

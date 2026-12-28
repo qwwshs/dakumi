@@ -1,4 +1,6 @@
-"""Windows 后台渲染回归。使用静音和单个音符，独立临时编辑器目录。"""
+"""桌面后台渲染回归。使用静音和单个音符，独立临时编辑器目录。"""
+import os
+import sys
 import json
 import shutil
 import subprocess
@@ -11,6 +13,22 @@ if not os.getenv('DAKUMI_VIDEO_JOB') then
     function love.run()
         return function()
             local ok,err=xpcall(function()
+                if os.getenv('DAKUMI_IME_TEST') then
+                    local model={value=''}
+                    for n=1,3 do
+                        if n==3 then Nui:textinput('中文输入法测试') end
+                        Nui:frameBegin()
+                        if Nui:windowBegin('ime',0,0,300,150) then
+                            Nui:layoutRow('dynamic',30,1)
+                            if n==2 then Nui:editFocus() end
+                            Nui:edit('field',model)
+                        end
+                        Nui:windowEnd()
+                        Nui:frameEnd()
+                        Nui:draw()
+                    end
+                    assert(model.value=='中文输入法测试','IME commit: '..model.value)
+                end
                 local export=require 'src.video.export'
                 local panel=require 'src.video.panel'
                 panel.show()
@@ -67,14 +85,24 @@ with tempfile.TemporaryDirectory(prefix='dakumi video ') as tmp:
     (app / 'users/export').mkdir()
     for name in ['src', 'assets', 'config', 'i18n']:
         shutil.copytree(ROOT / name, app / name)
-    for name in ['main.lua', 'conf.lua', 'isRequire.lua', 'nuklear.dll', 'defaultBezier.txt']:
+    module='nuklear.dll' if sys.platform=='win32' else 'nuklear.so'
+    for name in ['main.lua', 'conf.lua', 'isRequire.lua', module, 'defaultBezier.txt']:
         shutil.copy(ROOT / name, app)
-    with (app / 'main.lua').open('a', encoding='utf8') as main:
-        main.write('\n' + HARNESS)
+    editor=(app/'main.lua').read_text('utf8')
+    (app/'main.lua').write_text('''
+local function report(msg)
+    local f=io.open('fail.txt','w')
+    if f then f:write(debug.traceback(tostring(msg))); f:close() end
+    return function() return 1 end
+end
+love.errorhandler=report
+''' + editor + '''
+love.errorhandler=report
+''' + HARNESS, encoding='utf8')
     subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'anullsrc', '-t', '2', 'silent.wav'],
                    cwd=app, check=True)
     # 使用系统 LÖVE，验证输出与 users/chart 同根，不依赖运行库安装目录的写权限。
-    result = subprocess.run(['love', '.'], cwd=app, timeout=45)
+    result = subprocess.run([os.environ.get('LOVE_BIN','love'), '.'], cwd=app, timeout=120)
     if (app / 'fail.txt').exists():
         raise RuntimeError((app / 'fail.txt').read_text('utf8'))
     result.check_returncode()

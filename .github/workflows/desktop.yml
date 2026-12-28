@@ -1,0 +1,123 @@
+name: Dakumi desktop
+on:
+  push:
+    branches: [future]
+  pull_request:
+    branches: [future]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, target: windows-x64 }
+          - { os: ubuntu-24.04, target: linux-x64 }
+          - { os: macos-15, target: macos-arm64 }
+          - { os: macos-15-intel, target: macos-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      ALSOFT_DRIVERS: "null"
+      DAKUMI_IME_TEST: '1'
+      PYTHONUTF8: "1"
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: qwwshs/love-nuklear
+          ref: 984cb0f33131b0e74102039c4b3e79489833ce35
+          submodules: recursive
+          path: deps/ui
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: LuaJIT/LuaJIT
+          ref: b82d612fe6d4d9901e63cb9fb9d7ddd201b03180
+          path: deps/jit
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Patch UTF-8 commits
+        run: python scripts/build/patch.py nuklear deps/ui
+      - uses: actions/checkout@v4
+        if: runner.os == 'Windows'
+        with:
+          repository: libsdl-org/SDL
+          ref: b424665e0899769b200231ba943353a5fee1b6b6
+          path: deps/SDL
+          persist-credentials: false
+      - name: Build SDL 2.0.20 with native IME
+        if: runner.os == 'Windows'
+        run: |
+          python scripts/build/patch.py sdl deps/SDL
+          cmake -S deps/SDL -B deps/build -A x64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DSDL_SHARED=ON -DSDL_STATIC=OFF
+          cmake --build deps/build --config Release --target SDL2 --parallel 4
+      - name: Windows modules and LÖVE 11.4
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/love2d/love/releases/download/11.4/love-11.4-win64.zip -OutFile deps/love.zip
+          if ((Get-FileHash deps/love.zip).Hash -ne 'A03180C105557A70E922495AB21279FAF327500586238288714D2E695BDC5E78') { throw 'LÖVE checksum' }
+          Expand-Archive deps/love.zip deps
+          $love = Resolve-Path deps/love-11.4-win64
+          Copy-Item deps/build/Release/SDL2.dll "$love/SDL2.dll" -Force
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.zip -OutFile deps/ffmpeg.zip
+          if ((Get-FileHash deps/ffmpeg.zip).Hash -ne 'd010a19b78d5eae62dca8d4c7f195acd56dae8ed6fb85f72821edd9437da2898') { throw 'FFmpeg checksum' }
+          Expand-Archive deps/ffmpeg.zip deps
+          $ff = Resolve-Path deps/ffmpeg-9.1-full_build-shared
+          gcc -shared -O2 -static-libgcc -Ideps/jit/src deps/ui/src/nuklear_love.c "$love/lua51.dll" -o nuklear.dll
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gcc -shared -O3 -static-libgcc "-I$ff/include" src/video/encoder.c "-L$ff/lib" -lavformat -lavcodec -lavutil -lswscale -o src/video/dakumi_video.dll
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$ff/bin" >> $env:GITHUB_PATH
+          "LOVE_BIN=$love/lovec.exe" >> $env:GITHUB_ENV
+      - name: Linux modules and LÖVE 11.4
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1 libopenal1 libsdl2-2.0-0 libmodplug1 libavformat-dev libavcodec-dev libswscale-dev ffmpeg
+          curl -fLsS --retry 3 -o deps/love https://github.com/love2d/love/releases/download/11.4/love-11.4-x86_64.AppImage
+          (cd deps && chmod +x love && ./love --appimage-extract >/dev/null)
+          echo "LOVE_BIN=$PWD/deps/squashfs-root/AppRun" >> "$GITHUB_ENV"
+          cc -fPIC -shared -O2 -Ideps/jit/src deps/ui/src/nuklear_love.c -lm -o nuklear.so
+          cc -fPIC -shared -O3 src/video/encoder.c -lavformat -lavcodec -lavutil -lswscale -lm -o src/video/dakumi_video.so
+      - name: macOS modules and LÖVE 11.4
+        if: runner.os == 'macOS'
+        run: |
+          brew install ffmpeg
+          curl -fLsS --retry 3 -o deps/love.zip https://github.com/love2d/love/releases/download/11.4/love-11.4-macos.zip
+          ditto -xk deps/love.zip deps
+          echo "LOVE_BIN=$PWD/deps/love.app/Contents/MacOS/love" >> "$GITHUB_ENV"
+          cc -bundle -undefined dynamic_lookup -O2 -Ideps/jit/src deps/ui/src/nuklear_love.c -o nuklear.so
+          ff=$(brew --prefix ffmpeg)
+          cc -dynamiclib -O3 src/video/encoder.c -I"$ff/include" -L"$ff/lib" -lavformat -lavcodec -lavutil -lswscale -o src/video/dakumi_video.dylib
+      - name: Stage application
+        run: python scripts/build/package.py
+      - name: Software OpenGL for Windows tests only
+        if: runner.os == 'Windows'
+        run: ./scripts/build/mesa.ps1 deps/love-11.4-win64
+      - name: Test editor and video
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a python tests/video_export.py
+          else
+            python tests/video_export.py
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dakumi-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error

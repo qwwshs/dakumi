@@ -38,9 +38,11 @@ void SDL_HideWindow(void*);
 ]]
 
 return function(task)
-    local sdl=ffi.load('SDL2')
-    local window=sdl.SDL_GetWindowFromID(1)
-    if window~=nil then sdl.SDL_HideWindow(window) end
+    pcall(function()
+        local sdl=ffi.os=='Windows' and ffi.load('SDL2') or ffi.C
+        local window=sdl.SDL_GetWindowFromID(1)
+        if window~=nil then sdl.SDL_HideWindow(window) end
+    end)
     local config=dkjson.decode(assert((fs.read(task..'/job.json'))))
     for k,v in pairs(config.settings) do settings[k]=v end
     settings.hit_sound=0

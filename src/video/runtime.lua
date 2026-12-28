@@ -1,7 +1,8 @@
 -- 在 LÖVE 渲染进程内加载共享库。系统只有 ffmpeg.exe 时也需要共享版。
 local ffi=require 'ffi'
 local fs=love.filesystem
-local net=ffi.load('wininet')
+local windows=ffi.os=='Windows'
+local net=windows and ffi.load('wininet')
 ffi.cdef[[
 void *InternetOpenA(const char*,unsigned long,const char*,const char*,unsigned long);
 void *InternetOpenUrlA(void*,const char*,const char*,unsigned long,unsigned long,uintptr_t);
@@ -82,7 +83,13 @@ local function libraries(dir)
     return true
 end
 local M={}
+function M.library()
+    if windows then return ffi.load('dakumi_video') end
+    local suffix=ffi.os=='OSX' and '.dylib' or '.so'
+    return ffi.load(fs.getSource()..'/src/video/dakumi_video'..suffix)
+end
 function M.open(task)
+    if not windows then return M.library() end
     local base=fs.getSaveDirectory()..'/'
     local found=libraries(base..cache)
     if not found then
@@ -107,6 +114,10 @@ function M.open(task)
 end
 function M.publish(directory)
     local path=directory..'/'
+    if not windows then
+        assert(os.rename(path..'partial.mp4',path..'video.mp4'))
+        return
+    end
     assert(ffi.C.MoveFileW(wide(path..'partial.mp4'),wide(path..'video.mp4'))~=0,'保存视频失败')
 end
 return M

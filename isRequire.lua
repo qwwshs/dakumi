@@ -26,6 +26,9 @@ ffi = require("ffi")          -- LuaJIT FFI，用于调用 C 语言库
 -- ============================================================
 -- 第2层: GUI 框架
 -- ============================================================
+if love.system.getOS()~='Windows' then
+    package.cpath=love.filesystem.getSource()..'/?.so;'..package.cpath
+end
 nuklear = require 'nuklear'                        -- Nuklear 即时模式 GUI（通过 DLL 加载）
 
 -- ============================================================
