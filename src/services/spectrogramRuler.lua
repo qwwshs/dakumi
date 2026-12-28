@@ -43,15 +43,15 @@ function Ruler:contains(x, y)
     return false
 end
 
-function Ruler:draw(ui, x, width)
+function Ruler:draw(ui, x, width, bounds)
     if not AudioService:getSoundData() or settings.spectrogram ~= 1 or settings.spectrogram_ruler == 0 then return end
     local o = Config.read(settings, AudioService:getSoundData():getSampleRate())
     ui:layoutRow('dynamic', 28, 1)
     local rx, ry, rw, rh = ui:widgetBounds()
     ui:label('')
     if rulerFrame ~= elapsed_time then rulerFrame, bounds = elapsed_time, {} end
-    local left = math.max(rx, play and play.layout.x or rx)
-    local right = math.min(rx + rw, play and play.layout.x + play.layout.w or rx + rw)
+    local left = math.max(rx, bounds and bounds.x or rx)
+    local right = math.min(rx + rw, bounds and bounds.x + bounds.w or rx + rw)
     local hitArea = {x = left, y = ry, w = math.max(0, right - left), h = rh, bottom = ry + rh, axisX = x, axisWidth = width}
     bounds[#bounds + 1] = hitArea
     local r, g, b, a = love.graphics.getColor()

@@ -11,8 +11,6 @@ function buttonSave:click(isAutoSave)
         if not ChartService:save("chart.json.auto") then
             return false
         end
-        messageBox:add("auto save")
-
     else
         if not ChartService:save("chart.json") then
             return false
@@ -41,10 +39,12 @@ function buttonSave:update(dt)
     end
 end
 
-function buttonSave:quit()
-    if love.window.showMessageBox( "save", i18n:get("save"),{'no','yes'} ) == 2 then
-        self:click()
-    end
+function buttonSave:confirmQuit()
+    local choice = love.window.showMessageBox(i18n:get('save'), i18n:get('save'), {
+        i18n:get('discard_changes'), i18n:get('save'), i18n:get('chart_save_cancel'),
+        enterbutton = 2, escapebutton = 3,
+    })
+    return choice == 1 or (choice == 2 and self:click() ~= false)
 end
 
 return buttonSave

@@ -80,7 +80,6 @@ function note:delete(pos, trackId)
         math.intersect(beatVal, isnote:getBeat2Value(), note_beat_up, note_beat_down))) then
             require('src.utils.clipboard'):sub(isnote, 'note')
             ChartService:delete(isnote, 'history.delete_' .. isnote:getType())
-            sidebar.displayed_content = 'nil'
             return
         end
     end

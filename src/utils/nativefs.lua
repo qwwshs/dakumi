@@ -28,8 +28,9 @@ end
 
 function File:close()
 	if self._mode == 'c' then return false, "File is not open" end
-	C.fclose(ffi.gc(self._handle, nil))
+	local status = C.fclose(ffi.gc(self._handle, nil))
 	self._handle, self._mode = nil, 'c'
+	if status ~= 0 then return false, 'Could not close file' end
 	return true
 end
 
@@ -244,7 +245,8 @@ local function writeFile(mode, name, data, size)
 	if not ok then return nil, err end
 
 	ok, err = file:write(data, size or 'all')
-	file:close()
+	local closed, closeErr = file:close()
+	if ok and not closed then return nil, closeErr end
 	return ok, err
 end
 

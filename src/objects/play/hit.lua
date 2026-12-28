@@ -79,7 +79,7 @@ function hit:update(dt)
     if not AudioService:isPlaying() then
         return
     end
-    
+
     local will_play_sound_number = 0
     local now_track = play:get_all_track_pos()
 
@@ -130,7 +130,7 @@ function hit:update(dt)
     end
     will_play_sound_number = math.min(will_play_sound_number, 5) --限制同时播放的音效数量，避免过多重叠
     for i = 1,will_play_sound_number do
-        self.soundtab[i]:setVolume(settings.hit_volume / 100) 
+        self.soundtab[i]:setVolume(settings.hit_volume / 100)
         self.soundtab[i]:seek(0) --重置音效播放位置
         self.soundtab[i]:play()
     end

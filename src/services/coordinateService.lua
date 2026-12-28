@@ -131,7 +131,7 @@ end
 --- 获取所有轨道在当前 beat 的位置信息
 -- @treturn table 轨道位置表 { [trackId] = {x, w, track_x, track_w} }
 function CoordinateService:getAllTrackPos()
-    return play.now_all_track_pos
+    return self.trackPositions()
 end
 
 --- 获取所有存在的轨道 ID 列表

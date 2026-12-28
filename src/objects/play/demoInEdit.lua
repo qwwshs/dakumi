@@ -47,7 +47,6 @@ end
 local function wavFill(targetCell, budgetMs)
     local data = AudioService:getSoundData()
     if targetCell <= wav.built then return end
-    local sr = data:getSampleRate()
     local ch = data:getChannelCount()
     local count = data:getSampleCount()
     local cells = wav.cells
@@ -207,7 +206,7 @@ function demoInEdit:drawSample(pos, istrack)
             local a = WAVE_ALPHA
             local y = y0 + i - 1
             local w = math.max(-band.lo, band.hi) * half
-            if w > 0 then
+            if w > 0 or ch >= 2 then
                 if ch >= 2 then
                     -- 左声道（蓝）向左画、右声道（橙）向右画，中间留 2px 深色缝
                     local lx = math.max(x + 3, cx - w)
@@ -239,7 +238,8 @@ end
 -- 谱面重排后旧数组下标失效；每个编辑窗口独立保存遍历状态。
 local traversalRevision = 0
 local traversalEvents = require('src.utils.eventBus')
-local function invalidateTraversal()
+local function invalidateTraversal(change)
+    if change and (change.field == "bpm_list" or change.kind == "undo" or change.kind == "redo" or change.kind == "replace" or change.kind == "rollback") then rows.valid = false end
     traversalRevision = traversalRevision + 1
 end
 traversalEvents:on('chart:mutated', invalidateTraversal)
@@ -338,8 +338,6 @@ function demoInEdit:drawEditContent(pos, istrack)
         beat = currentBeat, note = 0, event = 0}
     self._traversal = traversal
 
-    local y = 0
-    local y2 = 0
     for i = index_start, (ChartService:isEditingEffect() and 0 or ChartService:getNoteCount()) do
         local n = ChartService:getNote(i)
         if n:getTrack() == istrack then

@@ -13,7 +13,7 @@ require('src.services.audioService').getCurrentBeat = function() return 0 end
 fEvent = require 'src.utils.event'
 fEvent:init({chart=Chart, event=require 'src.models.Event', coordinates=Coord})
 fTrack = require 'src.utils.track'
-fTrack:init({chart=Chart})
+fTrack:init({chart=Chart, demoWidth=function() return play.layout.demo.w end})
 settings = {judge_line_y=700, track_w_scale=8}
 denom = {scale=1}
 play = {layout={demo={w=900}}}

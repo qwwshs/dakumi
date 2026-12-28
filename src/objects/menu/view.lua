@@ -26,18 +26,18 @@ local row,headerWidth
 local function header()
     if headerWidth~=WINDOW.w then
         headerWidth=WINDOW.w
-        row=layoutUI.row(0,headerWidth,0,{-1,117,5,111,17,1,19,150,12,158,26})
+        row=layoutUI.row(0,headerWidth,0,layout.headerColumns)
     end
     ui.box(c.bar, 0, 0, WINDOW.w, layout.header)
     ui.brand(25, 36)
     ui.box(c.edge, 170, 19, 1, 34)
     ui.icon('grid', 206, 36, c.accent, 18)
     ui.text(tr('library'), 228, 36, c.text, FONT.label)
-    ui.button(row[2].x, 16, row[2].w, 40, 'book', tr('docs'), function() love.system.openURL(PATH.web.dakumi) end, 'ghost')
-    ui.button(row[4].x, 16, row[4].w, 40, 'github', 'GitHub', function() love.system.openURL(PATH.web.github) end, 'ghost')
+    ui.button(row[2].x, layout.buttonY, row[2].w, layout.buttonH, 'book', tr('docs'), function() love.system.openURL(PATH.web.dakumi) end, 'ghost')
+    ui.button(row[4].x, layout.buttonY, row[4].w, layout.buttonH, 'github', 'GitHub', function() love.system.openURL(PATH.web.github) end, 'ghost')
     ui.box(c.edge, row[6].x, 22, 1, 28)
-    ui.button(row[8].x, 16, row[8].w, 40, 'folder', tr('open library'), actions.fileTool[5].func)
-    ui.button(row[10].x, 16, row[10].w, 40, 'import', tr('import'), import, 'primary')
+    ui.button(row[8].x, layout.buttonY, row[8].w, layout.buttonH, 'folder', tr('open library'), actions.fileTool[5].func)
+    ui.button(row[10].x, layout.buttonY, row[10].w, layout.buttonH, 'import', tr('import'), import, 'primary')
     ui.box(c.edge, 0, layout.header-1, WINDOW.w, 1)
 end
 

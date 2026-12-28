@@ -193,48 +193,43 @@ return function(ChartService, state, internal, dependencies)
         end
         if oldName == name and table.eq(state.chart.event_groups[name],
             {name = name, event = value.event}) then return true end
-        local before = self:copyEventGroups()
-        local oldRefs, newRefs = {}, {}
-        if oldName ~= name then
-            self:suspend(function()
+        self:change(actionKey or 'history.edit_event_group', function()
+            local t = recorder.txn()
+            local before = self:copyEventGroups()
+            if oldName ~= name then
                 for _, e in ipairs(state.chart.event) do
                     if e:getType() == 'event_group' and e:getEventGroup() == oldName then
-                        oldRefs[#oldRefs + 1] = e:copy()
                         e:setEventGroup(name)
-                        newRefs[#newRefs + 1] = e:copy()
                     end
                 end
-            end)
-            state.chart.event_groups[oldName] = nil
-        end
-        state.chart.event_groups[name] = {name = name, event = table.copy(value.event)}
-        state.eventGroupsRevision = state.eventGroupsRevision + 1
-        internal.emitMutation({kind = 'group_updated', group = name, before = before[oldName],
-            after = table.copy(state.chart.event_groups[name])})
-        local operation = {
-            add = {event = newRefs, note = {}}, del = {event = oldRefs, note = {}},
-            groups_before = before, groups_after = self:copyEventGroups(),
-        }
-        eventBus:emit('chart:committed', operation, actionKey or 'history.edit_event_group')
-        eventBus:emit('chart:changed', {kind = 'commit', operation = operation,
-            actionKey = actionKey or 'history.edit_event_group'})
+                state.chart.event_groups[oldName] = nil
+            end
+            state.chart.event_groups[name] = {name = name, event = table.copy(value.event)}
+            state.eventGroupsRevision = state.eventGroupsRevision + 1
+            if t then
+                t.groups_before = t.groups_before or before
+                t.groups_after = self:copyEventGroups()
+            end
+            internal.emitMutation({kind = 'group_updated', group = name, before = before[oldName],
+                after = table.copy(state.chart.event_groups[name])})
+        end)
         return true
     end
 
     function ChartService:deleteEventGroup(name)
         if state.activeGroupEdit then return false end
         if not state.chart.event_groups[name] then return false end
-        local before = self:copyEventGroups()
-        state.chart.event_groups[name] = nil
-        state.eventGroupsRevision = state.eventGroupsRevision + 1
-        internal.emitMutation({kind = 'group_deleted', group = name, before = before[name]})
-        local operation = {
-            add = {event = {}, note = {}}, del = {event = {}, note = {}},
-            groups_before = before, groups_after = self:copyEventGroups(),
-        }
-        eventBus:emit('chart:committed', operation, 'history.delete_event_group')
-        eventBus:emit('chart:changed', {kind = 'commit', operation = operation,
-            actionKey = 'history.delete_event_group'})
+        self:change('history.delete_event_group', function()
+            local t = recorder.txn()
+            local before = self:copyEventGroups()
+            state.chart.event_groups[name] = nil
+            state.eventGroupsRevision = state.eventGroupsRevision + 1
+            if t then
+                t.groups_before = t.groups_before or before
+                t.groups_after = self:copyEventGroups()
+            end
+            internal.emitMutation({kind = 'group_deleted', group = name, before = before[name]})
+        end)
         return true
     end
 

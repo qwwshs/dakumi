@@ -8,7 +8,7 @@ noteFake.text = 'note fake'
 function noteFake:update(dt)
     if self.value then
         self.v = 1
-    else 
+    else
         self.v = 0
     end
 end
@@ -17,7 +17,7 @@ function noteFake:to(v)
     self.value = v
     if self.value then
         self.v = 1
-    else 
+    else
         self.v = 0
     end
 end

@@ -55,7 +55,7 @@ function FFT:update(dt)
     end
 
     -- 获取 FFT 结果（非阻塞）
-    local s, newArray, hasNewData = pcall(function() return loveFFT:get() end)
+    local s, newArray = pcall(function() return loveFFT:get() end)
     if newArray then
         fftArray = newArray
     end

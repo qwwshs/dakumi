@@ -25,6 +25,7 @@ menuUI.chartTool[#menuUI.chartTool].func = function()
         love.window.showMessageBox(i18n:get('Not music'), tostring(err), 'error')
         return
     end
+    ChartService:bindPath(entry.path)
     room:to('edit')
     love.window.setTitle(menu:songTitle() .. '  /  ' .. menu:chartTitle() .. '  -  Dakumi')
 end

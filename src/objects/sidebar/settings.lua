@@ -167,7 +167,7 @@ function Gsettings:Nui()
             elseif v[2] == "separator" then
                 -- 获取当前widget的边界
                 S.row(1, 1)
-                local x, y, width, height = S.bounds()
+                local x, y, width = S.bounds()
                 -- 绘制水平线
                 local edge=draw.hex(draw.colors.edge)
                 S.fill(x,y,width,1,edge)

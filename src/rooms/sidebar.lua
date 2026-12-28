@@ -16,7 +16,7 @@ function sidebar:to(ty, ...)      -- 更变房间
         ty = 'event groups'
     end
     local g_l = self:getGroup(self.displayed_content)
-    
+
     if g_l and type(g_l.leave) == 'function' then
         g_l:leave()
     end

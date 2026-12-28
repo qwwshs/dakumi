@@ -21,8 +21,7 @@ GchartInfo.bpmList = {}
 local function editTextField(field)
     field.value = sanitizeUtf8(field.value)
 
-    -- Do not allow invalid input from an OS clipboard or a malformed import to
-    -- bring down the editor while Nuklear's native UTF-8 editor is running.
+    -- 过滤剪贴板和导入数据中的非法字符，避免原生 UTF-8 编辑器崩溃。
     local ok, event, changed = pcall(ui.edit, ui, 'field', field)
     if not ok then
         log('Skipped invalid chart-info text: ' .. sanitizeUtf8(event, 512))
@@ -68,6 +67,7 @@ local function position(entry)
 end
 
 function GchartInfo:save()
+    if #self.bpmList == 0 then return false end
     ChartService:change('history.edit_chart_info', function()
         ChartService:setInfoField('chartor', sanitizeUtf8(self.chartor_v.value))
         ChartService:setInfoField('artist', sanitizeUtf8(self.artist_v.value))
@@ -85,7 +85,6 @@ function GchartInfo:save()
             }
         end
         ChartService:setBpmList(list)
-        ChartService:sortBpmList()
     end)
 end
 
@@ -171,7 +170,7 @@ function GchartInfo:NuiList()
             v.linear_ramp = v.rampChoice.value - 1
         end
     end
-    if remove then table.remove(self.bpmList,remove) end
+    if remove and #self.bpmList > 1 then table.remove(self.bpmList,remove) end
 end
 
 return GchartInfo

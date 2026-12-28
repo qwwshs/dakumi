@@ -51,36 +51,32 @@ local function writeNative(path, content)
     return true
 end
 
-function save(tab, name) -- 谱面与设置保存
+function save(tab, name, path) -- 谱面与设置保存
     if name == 'chart.json' then -- 手动保存当前谱面
-        local selected = menu and menu.chartInfo and menu.chartInfo.chart_name
-            and menu.chartInfo.chart_name[menu.selectChartPos]
         local content, encodeErr = encodeChart(tab)
         if not content then
             reportChartSaveFailure(nil, encodeErr)
             return false, encodeErr
         end
-        if not selected or not selected.path then
+        if not path then
             reportChartSaveFailure(content, 'chart path is unavailable')
             return false, 'chart path is unavailable'
         end
 
-        local ok, err = writeNative(selected.path, content)
+        local ok, err = writeNative(path, content)
         if not ok then
             reportChartSaveFailure(content, err)
             return false, err
         end
 
-        log('chart saved:', selected.path)
+        log('chart saved:', path)
         return true
     elseif name == 'chart.json.auto' then -- 自动保存
         local ok, content, encodeErr = pcall(function()
             local encoded, err = encodeChart(tab)
             if not encoded then error(err) end
-            local selected = menu and menu.chartInfo and menu.chartInfo.chart_name
-                and menu.chartInfo.chart_name[menu.selectChartPos]
             local info = tab and tab.info or {}
-            local identity = selected and selected.path or
+            local identity = path or
                 (tostring(info.song_name or '') .. '/' .. tostring(info.chart_name or ''))
             local now = os.time()
             local directory = PATH.usersPath.auto_save:gsub('[/\\]+$', '') .. '/'
@@ -121,9 +117,10 @@ function save(tab, name) -- 谱面与设置保存
     local file, openErr = io.open(name, 'w')
     if not file then return false, openErr or 'Could not open file for writing' end
 
-    local writeOk, writeErr = pcall(file.write, file, content)
+    local writeOk, result, writeErr = pcall(file.write, file, content)
     local closeOk, closeResult, closeErr = pcall(file.close, file)
-    if not writeOk then return false, writeErr end
+    if not writeOk then return false, result end
+    if not result then return false, writeErr end
     if closeOk and closeResult == nil then return false, closeErr or 'Could not close file' end
     if not closeOk then return false, closeResult end
     return true

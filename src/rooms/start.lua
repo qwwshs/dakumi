@@ -23,12 +23,12 @@ end
 function start:draw()
     love.graphics.setColor(1, 1, 1, 1)
     if icon == 'dakumi-pixel' then
-        local _width, _height = ui_dakumi_pixel:getDimensions( ) -- 得到宽高
+        local _, _height = ui_dakumi_pixel:getDimensions( ) -- 得到宽高
         ui_dakumi_pixel:setFilter("nearest", "nearest")
         local _scale = 1 / _height * 300
         love.graphics.draw(ui_dakumi_pixel, 0, 0, 0, _scale, _scale)
     elseif icon == 'dakumi' then
-        local _width, _height = ui_dakumi:getDimensions( ) -- 得到宽高
+        local _, _height = ui_dakumi:getDimensions( ) -- 得到宽高
         local _scale = 1 / _height * 300
         love.graphics.draw(ui_dakumi, 0, 0, 0, _scale, _scale)
     end
@@ -37,7 +37,7 @@ end
 
 function start:update(dt)
     self('update', dt)
-    if elapsed_time > display_duration then 
+    if elapsed_time > display_duration then
         love.resize( settings.window_width, settings.window_height )  --缩放窗口
         love.window.setMode(settings.window_width, settings.window_height, {resizable = true})
         room:to('menu')

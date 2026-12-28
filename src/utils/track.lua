@@ -3,20 +3,21 @@
     描述: 轨道坐标转换模块，处理谱面坐标 ↔ 屏幕坐标的映射
     作者: qwwshs
     依赖: room；谱面访问接口由 init 传入。
-          settings/play/track/math 是遗留运行时状态。
+          settings/track/math 是遗留运行时状态。
 ]]
 
 local fTrack = require('src.utils.room').object:new('fTrack')
-local ChartService
+local ChartService, demoWidth
 
 function fTrack:init(dependencies)
+    demoWidth = dependencies.demoWidth
     ChartService = assert(dependencies.chart, 'track requires a chart interface')
 end
 
 --- 获取轨道在 play 区域的水平偏移量
 -- @treturn number 偏移量（像素）
 function fTrack:get_track_offset()
-    return (play.layout.demo.w - 100*settings.track_w_scale) / 2
+    return (demoWidth() - 100*settings.track_w_scale) / 2
 end
 --- 将谱面坐标转换为屏幕坐标
 -- @tparam number x 谱面 x 坐标

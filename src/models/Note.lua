@@ -133,13 +133,13 @@ function Note:toTable()
     local d = self._data
     local t = {
         time_offset = d.time_offset,
-        beat  = d.beat,
+        beat  = table.copy(d.beat),
         track = d.track,
         type  = d.type,
         fake  = d.fake,
     }
     if d.beat2 then
-        t.beat2 = d.beat2
+        t.beat2 = table.copy(d.beat2)
     end
     if d.type == 'hold' then
         t.note_head = d.note_head

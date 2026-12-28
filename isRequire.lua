@@ -93,9 +93,10 @@ audio:init({chart = chartAccess, events = eventBus, report = log, backend = {
         return love.filesystem.newFileData(path)
     end,
 }})
-fEvent:init({chart = chartAccess, event = require('src.models.Event'), coordinates = coordinates})
+coordinates.trackPositions = function() return play.now_all_track_pos end
+fEvent:init({openPage = function(...) sidebar:to(...) end, chart = chartAccess, event = require('src.models.Event'), coordinates = coordinates})
 fNote:init({chart = chartAccess, note = require('src.models.Note'), coordinates = coordinates})
-fTrack:init({chart = chartAccess})
+fTrack:init({chart = chartAccess, demoWidth = function() return play.layout.demo.w end})
 
 -- ============================================================
 -- 第7层: UI 和对象模块

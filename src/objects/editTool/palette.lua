@@ -47,7 +47,6 @@ function palette:choose(action)
     if self.active ~= action or action == 'select' then
         fNote:holdCleanUp()
         fEvent:cleanUp()
-        hold_place = false
     end
     self.active = action
 end
