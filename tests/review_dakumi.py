@@ -40,7 +40,7 @@ def run(root, love):
                                 env=dict(os.environ, ALSOFT_DRIVERS="null"), stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         if result.returncode:
-            raise RuntimeError(result.stdout[-3000:])
+            raise RuntimeError(f"LÖVE exit {result.returncode:#x}\n{result.stdout[-3000:]}")
         rows = {}
         for line in result.stdout.splitlines():
             if line.startswith("REVIEW "):

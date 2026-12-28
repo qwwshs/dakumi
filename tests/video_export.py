@@ -103,11 +103,14 @@ love.errorhandler=report
                    cwd=app, check=True)
     # 使用系统 LÖVE，验证输出与 users/chart 同根，不依赖运行库安装目录的写权限。
     result = subprocess.run([os.environ.get('LOVE_BIN','love'), '.'], cwd=app, timeout=120)
+    if result.returncode:
+        for path in (app/'users/export/video').rglob('error.txt'):
+            print(path.read_text('utf8'), flush=True)
     if (app / 'fail.txt').exists():
         raise RuntimeError((app / 'fail.txt').read_text('utf8'))
     result.check_returncode()
     video = Path((app / 'result.txt').read_text('utf8')) / 'video.mp4'
-    assert video.parents[1] == app/'users/export/video'
+    assert video.resolve().parents[1] == app.resolve()/'users/export/video'
     streams = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-show_streams',
                                                  '-of', 'json', video]))['streams']
     assert [s['codec_name'] for s in streams] == ['h264', 'aac']

@@ -25,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
       ALSOFT_DRIVERS: "null"
       DAKUMI_IME_TEST: '1'
       PYTHONUTF8: "1"
@@ -96,7 +98,7 @@ jobs:
       - name: macOS modules and LÖVE 11.4
         if: runner.os == 'macOS'
         run: |
-          brew install ffmpeg
+          brew list --versions ffmpeg || brew install ffmpeg
           curl -fLsS --retry 3 -o deps/love.zip https://github.com/love2d/love/releases/download/11.4/love-11.4-macos.zip
           ditto -xk deps/love.zip deps
           echo "LOVE_BIN=$PWD/deps/love.app/Contents/MacOS/love" >> "$GITHUB_ENV"
