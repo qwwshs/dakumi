@@ -58,4 +58,8 @@ jobs:
           $runtime = Join-Path $PWD '.zcode/runtime/love-11.4-win64'
           python tests/review_dakumi.py --love "$runtime/lovec.exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python scripts/run_tests.py --lua-library "$runtime/lua51.dll" --love "$runtime/love.exe" --ui
+          python scripts/run_tests.py --lua-library "$runtime/lua51.dll" --love "$runtime/lovec.exe" --ui
+          if ($LASTEXITCODE) {
+            if (Test-Path .zcode/editor_input_love.txt) { Get-Content .zcode/editor_input_love.txt }
+            exit $LASTEXITCODE
+          }

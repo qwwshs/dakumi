@@ -26,7 +26,10 @@ ffi = require("ffi")          -- LuaJIT FFI，用于调用 C 语言库
 -- ============================================================
 -- 第2层: GUI 框架
 -- ============================================================
-if love.system.getOS()~='Windows' then
+-- 从快捷方式等位置启动合并版时，用户目录及外部语言包均以 EXE 所在目录为准。
+if love.system.getOS()=='Windows' and love.filesystem.isFused() then
+    assert(require('src.utils.nativefs').setWorkingDirectory(love.filesystem.getSourceBaseDirectory()))
+elseif love.system.getOS()~='Windows' then
     package.cpath=love.filesystem.getSource()..'/?.so;'..package.cpath
 end
 nuklear = require 'nuklear'                        -- Nuklear 即时模式 GUI（通过 DLL 加载）

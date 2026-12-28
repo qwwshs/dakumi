@@ -116,6 +116,8 @@ jobs:
         if: runner.os == 'Windows'
         run: ./scripts/build/mesa.ps1 deps/love-11.4-win64
       - name: Test editor and video
+        env:
+          DAKUMI_STAGE: stage/Dakumi-${{ matrix.target }}
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then

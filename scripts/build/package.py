@@ -11,9 +11,12 @@ root = Path('stage') / ('Dakumi-' + target)
 root.mkdir(parents=True)
 data = root / 'game' if win else root
 data.mkdir(exist_ok=True)
-for folder in ('assets', 'config', 'i18n', 'plugins', 'src'):
+# 翻译和贝塞尔预设由 nativefs 和 io.open 直接读取。
+shutil.copytree('i18n', root/'i18n')
+shutil.copy('defaultBezier.txt', root)
+for folder in ('assets', 'config', 'plugins', 'src'):
     shutil.copytree(folder, data/folder, ignore=shutil.ignore_patterns('*.dll', '*.so', '*.dylib', '__pycache__'))
-for f in ['main.lua', 'isRequire.lua', 'conf.lua', 'defaultBezier.txt', 'hit.ogg', 'icon.ico']:
+for f in ['main.lua', 'isRequire.lua', 'conf.lua', 'hit.ogg', 'icon.ico']:
     shutil.copy(f, data)
 ext = 'dll' if win else 'dylib' if mac else 'so'
 bridge = f'src/video/dakumi_video.{ext}'

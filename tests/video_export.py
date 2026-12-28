@@ -2,6 +2,7 @@
 import os
 import sys
 import wave
+import zipfile
 import json
 import shutil
 import subprocess
@@ -30,6 +31,9 @@ if not os.getenv('DAKUMI_VIDEO_JOB') then
                     end
                     assert(model.value=='中文输入法测试','IME commit: '..model.value)
                 end
+                assert(i18n:get_languages_number()>0, '缺少语言包')
+                assert(next(fEvent.bezier), '缺少贝塞尔预设')
+                if love.filesystem.isFused() then assert(nativefs.mount(PATH.base)) end
                 local export=require 'src.video.export'
                 local panel=require 'src.video.panel'
                 panel.show()
@@ -81,14 +85,22 @@ if not os.getenv('DAKUMI_VIDEO_JOB') then
 end
 """
 with tempfile.TemporaryDirectory(prefix='dakumi video ') as tmp:
-    app = Path(tmp)
+    app = Path(tmp)/'editor'
+    staged = os.getenv('DAKUMI_STAGE')
+    fused = staged and sys.platform == 'win32'
+    if staged:
+        shutil.copytree(staged, app, symlinks=True)
+    else:
+        for name in ['src', 'assets', 'config', 'i18n']:
+            shutil.copytree(ROOT / name, app / name)
+        module = 'nuklear.dll' if sys.platform=='win32' else 'nuklear.so'
+        for name in ['main.lua', 'conf.lua', 'isRequire.lua', module, 'defaultBezier.txt']:
+            shutil.copy(ROOT / name, app)
     (app / 'users/log').mkdir(parents=True)
     (app / 'users/export').mkdir()
-    for name in ['src', 'assets', 'config', 'i18n']:
-        shutil.copytree(ROOT / name, app / name)
-    module='nuklear.dll' if sys.platform=='win32' else 'nuklear.so'
-    for name in ['main.lua', 'conf.lua', 'isRequire.lua', module, 'defaultBezier.txt']:
-        shutil.copy(ROOT / name, app)
+    if fused:
+        with zipfile.ZipFile(app/'Dakumi.exe') as z:
+            z.extract('main.lua', app)
     editor=(app/'main.lua').read_text('utf8')
     (app/'main.lua').write_text('''
 local function report(msg)
@@ -103,8 +115,26 @@ love.errorhandler=report
     with wave.open(str(app/'silent.wav'), 'wb') as wav:
         wav.setparams((2, 2, 44100, 0, 'NONE', ''))
         wav.writeframes(bytes(2 * 44100 * 4))
-    # 使用系统 LÖVE，验证输出与 users/chart 同根，不依赖运行库安装目录的写权限。
-    result = subprocess.run([os.environ.get('LOVE_BIN','love'), '.'], cwd=app, timeout=120)
+    # 只在临时副本注入测试入口，发行包保留原始代码。从其他工作目录验证启动路径。
+    if fused:
+        runtime = Path(os.environ['LOVE_BIN']).parent
+        for dll in runtime.glob('*.dll'):
+            if not (app/dll.name).exists():
+                shutil.copy(dll, app)
+        binary = app/'Dakumi.exe'
+        binary.rename(app/'original.exe')
+        shutil.copy(runtime/'love.exe', binary)
+        with zipfile.ZipFile(app/'original.exe') as src, zipfile.ZipFile(binary, 'a') as dst:
+            for item in src.infolist():
+                data = (app/'main.lua').read_bytes() if item.filename=='main.lua' else src.read(item)
+                dst.writestr(item, data)
+        (app/'main.lua').unlink()
+        command = [binary]
+    elif staged:
+        command = [app/('Dakumi.command' if sys.platform=='darwin' else 'Dakumi')]
+    else:
+        command = [os.environ.get('LOVE_BIN','love'), '.']
+    result = subprocess.run(command, cwd=tmp if staged else app, timeout=120)
     if result.returncode:
         for path in (app/'users/export/video').rglob('error.txt'):
             print(path.read_text('utf8'), flush=True)
