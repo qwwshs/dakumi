@@ -415,6 +415,7 @@ return {
     ['box tool']='Select',
     selection_mode='Box selection', ['selection.shift']='Mouse + Shift', ['selection.release']='On mouse release',
     clearSelection='Clear selection', fastScroll='4x scrolling', pasteTarget='Click to paste, right-click to cancel',
+    ['menu.render']='Render',
     ['menu.file']='File', ['menu.edit']='Edit', ['menu.chart']='Chart', ['menu.play']='Playback', ['menu.help']='Help',
     ['note options'] = 'Note options',
     ['note fake'] = 'Fake',

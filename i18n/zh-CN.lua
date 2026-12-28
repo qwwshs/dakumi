@@ -415,6 +415,7 @@ return {
     ['box tool']='框选',
     selection_mode='框选方式', ['selection.shift']='鼠标 + Shift', ['selection.release']='松开鼠标框选',
     clearSelection='取消选择', fastScroll='四倍滚动', pasteTarget='左键点击谱面粘贴，右键取消',
+    ['menu.render']='渲染',
     ['menu.file']='文件', ['menu.edit']='编辑', ['menu.chart']='谱面', ['menu.play']='播放', ['menu.help']='帮助',
     ['note options'] = '音符选项',
     ['note fake'] = '假音符',

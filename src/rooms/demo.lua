@@ -42,7 +42,7 @@ local function back()
     demo:toggle()
 end
 
-function demo:draw()
+function demo:drawScene()
     draw.begin()
     local demoColor = ThemeService:editorColor(settings.theme, 'demo_background')
     if demoColor or settings.theme == 'light' then
@@ -60,6 +60,10 @@ function demo:draw()
         love.graphics.draw(bg, self.layout.x + self.layout.w / 2 - (bg_width * bg_scale_w) / 2, 0, 0, bg_scale_w, bg_scale_h) --居中显示
     end
     self('draw')
+end
+
+function demo:draw()
+    self:drawScene()
 
     -- 复用工作区的按钮登记、层序命中和按下/松开配对。
     local r = self.layout.backButton

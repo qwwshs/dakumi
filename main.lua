@@ -168,6 +168,7 @@ function love.load(arg)
 end
 
 function love.update(dt)
+    require('src.video.export').update(dt)
     -- 在窗口布局前替换全局样式，避免弹出侧栏正在使用的局部样式。
     if appliedStyle ~= workspaceColors.style then
         if appliedStyle then Nui:stylePop() end
@@ -239,6 +240,7 @@ function love.quit()
     if room.__type == 'edit' or room.__type == 'demo' then
         if not editTool:getObject('save'):confirmQuit() then return true end
     end
+    require('src.video.export').cancel(true)
     room("quit")
     AudioService:unload()
 end
@@ -259,6 +261,14 @@ function love.filedropped(file) --文件拖入
 end
 
 function love.run()
+    local task=os.getenv('DAKUMI_VIDEO_JOB')
+    if task and task:match('^video/%d+%-%d+$') then
+        return function()
+            local ok,err=xpcall(function() require('src.video.render')(task) end,debug.traceback)
+            if not ok then love.filesystem.write(task..'/error.txt',tostring(err)) end
+            return ok and 0 or 1
+        end
+    end
     love.load(love.arg.parseGameArguments(arg), arg)
 
     -- 首帧计时排除加载耗时。

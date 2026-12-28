@@ -255,6 +255,12 @@ function Service:prepareEditor()
     self:seek(0)
     return true
 end
+-- 仅供独立渲染进程逐帧推进，保留预览动画，无需启动声卡播放。
+function Service:setRenderTime(seconds, duration)
+    local s=private[self]
+    s.position,s.playing,s.duration=seconds,true,duration
+end
+
 function Service:seek(seconds, options)
     if not finite(seconds) then return false, 'invalid time' end
     local s = private[self]

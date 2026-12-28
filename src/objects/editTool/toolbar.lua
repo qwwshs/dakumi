@@ -79,7 +79,7 @@ local function hasSelection()
     return #clipboard.tab.note + #clipboard.tab.event > 0
 end
 local menus = {
-    {'menu.file', 'save', 'library'},
+    {'menu.file', 'save', 'menu.render', 'library'},
     {'menu.edit', 'undo', 'redoing', 'directEventEditing', 'settings',
         'copy','cut','paste','flipPaste','deleteSelect','clearSelection','pasteAll','flipPasteAll','deleteAllSelect'},
     {'menu.chart', 'chart info', 'track', 'event groups'},
@@ -88,6 +88,7 @@ local menus = {
 }
 
 local menuWidth, popupWidth, itemHeight = 78, 286, 34
+local renderPanel=require 'src.video.panel'
 
 -- 点击和高亮使用相同的游戏坐标和弹窗遮挡规则。
 local function actionAt(tool, x, y)
@@ -151,6 +152,8 @@ local function menuBar(tool)
         S.at(x,0,menuWidth,ly.y)
         S.label(i18n:get(group[1]),'centered',draw.hex(active and c.accent or c.text))
     end
+    if require('src.video.export').running() then S.fill(8,ly.y-3,menuWidth-16,2,c.accent) end
+    if renderPanel.open then return end
     palette:filterMenu()
     local index=tool.menuOpen
     if index and controls.popup and controls.popup.id==tool then
@@ -175,7 +178,10 @@ local function menuBar(tool)
                 return (targeted[id] or id=='copy' or id=='cut' or id=='deleteSelect'
                     or id=='deleteAllSelect' or id=='clearSelection') and not hasSelection()
             end,
-            choose=function(i) tool.chosen=items[i] end,
+            choose=function(i)
+                if items[i]=='menu.render' then renderPanel.show()
+                else tool.chosen=items[i] end
+            end,
             onClose=function() tool.menuOpen=nil end,
         })
     end
@@ -201,6 +207,7 @@ local callbacks={}
 function toolbar.update(tool)
     S.begin('toolbar',{x=ly.x,y=0,w=ly.w,h=ly.y+ly.h},{layer=controls.layer.toolbar})
     menuBar(tool)
+    if renderPanel.open then S.finish(); return end
     if not tool.menuOpen then
         for _, action in ipairs(ly.actions) do
             local id,x,w=unpack(action)
