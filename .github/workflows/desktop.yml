@@ -20,8 +20,7 @@ jobs:
         include:
           - { os: windows-2022, target: windows-x64 }
           - { os: ubuntu-24.04, target: linux-x64 }
-          - { os: macos-15, target: macos-arm64 }
-          - { os: macos-15-intel, target: macos-x64 }
+          - { os: macos-15-intel, target: macos-universal }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
@@ -93,7 +92,7 @@ jobs:
           (cd deps && chmod +x love && ./love --appimage-extract >/dev/null)
           echo "LOVE_BIN=$PWD/deps/squashfs-root/AppRun" >> "$GITHUB_ENV"
           cc -fPIC -shared -O2 -Ideps/jit/src deps/ui/src/nuklear_love.c -lm -o nuklear.so
-      - name: macOS modules and LÖVE 11.4
+      - name: Universal macOS Nuklear and LÖVE 11.4
         if: runner.os == 'macOS'
         run: |
           python -m pip install --only-binary=:all: av==14.2.0
@@ -101,7 +100,9 @@ jobs:
           echo "04896021cbe5f1f8548f26d2ab9251128699510d2676a6ef3d544a3d99d6f7c0  deps/love.zip" | shasum -a 256 -c -
           ditto -xk deps/love.zip deps
           echo "LOVE_BIN=$PWD/deps/love.app/Contents/MacOS/love" >> "$GITHUB_ENV"
-          cc -bundle -undefined dynamic_lookup -O2 -Ideps/jit/src deps/ui/src/nuklear_love.c -o nuklear.so
+          clang -arch x86_64 -arch arm64 -mmacosx-version-min=11.0 -bundle -undefined dynamic_lookup \
+            -O2 -Ideps/jit/src deps/ui/src/nuklear_love.c -o nuklear.so
+          codesign --force --sign - nuklear.so
       - uses: actions/cache@v4
         if: runner.os != 'Windows'
         with:
@@ -112,6 +113,28 @@ jobs:
         run: bash scripts/build/media.sh
       - name: Stage application
         run: python scripts/build/package.py
+      - name: Verify both architectures in the macOS archive
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p deps/verify
+          tar -xzf "dist/Dakumi-$TARGET.tar.gz" -C deps/verify
+          cd "deps/verify/Dakumi-$TARGET"
+          for file in love.app/Contents/MacOS/love love.app/Contents/Frameworks/*.framework/Versions/*/*; do
+            if [[ -f "$file" && ! -L "$file" ]]; then
+              lipo -verify_arch x86_64 arm64 "$file"
+              lipo -info "$file"
+            fi
+          done
+          for file in nuklear.so src/video/dakumi_video.dylib; do
+            lipo -verify_arch x86_64 arm64 "$file"
+            lipo -info "$file"
+            codesign --verify --all-architectures "$file"
+          done
+          for arch in x86_64 arm64; do
+            nm -arch "$arch" -gU nuklear.so | grep ' _luaopen_nuklear$'
+            nm -arch "$arch" -gU src/video/dakumi_video.dylib | grep ' _dk_open$'
+            otool -arch "$arch" -L src/video/dakumi_video.dylib
+          done
       - name: Software OpenGL for Windows tests only
         if: runner.os == 'Windows'
         run: ./scripts/build/mesa.ps1 deps/love-11.4-win64
