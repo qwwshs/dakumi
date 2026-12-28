@@ -31,7 +31,7 @@ build_arch() (
         if [[ $arch == arm64 ]]; then cpu=aarch64; fi
         x264_flags+=("--host=$cpu-apple-darwin" "--extra-cflags=-arch $arch" "--extra-ldflags=-arch $arch")
         platform=(--target-os=darwin "--arch=$cpu" --cc=clang --pkg-config=pkg-config
-                  "--extra-cflags=-arch $arch" "--extra-ldflags=-arch $arch" "--extra-asflags=-arch $arch"
+                  "--extra-cflags=-arch $arch" "--extra-ldflags=-arch $arch"
                   --enable-videotoolbox --enable-encoder=h264_videotoolbox)
         if [[ $arch != $(uname -m) ]]; then platform+=(--enable-cross-compile); fi
         output=(-arch "$arch" -dynamiclib -install_name @rpath/dakumi_video.dylib -o "deps/video-$arch.dylib")
