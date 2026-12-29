@@ -10,6 +10,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: 禁止提交本地技能目录
+        run: |
+          set -eu
+          paths=$(git ls-files -- ':(icase,glob)**/.agents/**' ':(icase,glob)**/.agents')
+          if [ -n "$paths" ]; then
+              echo "禁止提交 .agents 目录，请先取消暂存。" >&2
+              exit 1
+          fi
       - name: 安装检查工具和图形运行环境
         run: |
           sudo apt-get update
