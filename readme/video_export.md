@@ -14,7 +14,12 @@ Windows 首次使用优先查找缓存和 PATH 中兼容的 FFmpeg 共享库（a
 
 ## GitHub Actions 桌面包
 
-推送到 future 后，在 Actions → Dakumi desktop 选择对应提交，从 Artifacts 下载平台包，解压到可写目录。Windows x64 运行 Dakumi.exe，Linux x64 运行 Dakumi，Intel Mac 和 Apple 芯片 Mac 均下载 Dakumi-macos-universal，解压后打开 Dakumi.command。请保留整个文件夹。macOS 包未经开发者 ID 签名和公证。
+推送到 `future` 时，最后一条提交消息决定是否构建桌面包。标记不区分大小写。
+
+- `[release] 修复视频导出` 构建三个平台并在全部通过后发布 [GitHub 预发布版](https://github.com/qwwshs/dakumi/releases)。标签为 `future-提交哈希前12位`，说明取自去掉标记的提交消息。重复运行不会覆盖已发布版本。
+- `[build] 测试视频导出` 只生成 Actions 产物。普通提交只运行检查与回归。面向 future 的拉取请求和手动构建不发布。
+
+从 Releases 下载平台压缩包，或在 Actions → Dakumi desktop 选择对应提交，从 Artifacts 下载平台包，解压到可写目录。Windows x64 运行 Dakumi.exe，Linux x64 运行 Dakumi，Intel Mac 和 Apple 芯片 Mac 均下载 Dakumi-macos-universal，解压后打开 Dakumi.command。请保留整个文件夹。macOS 包未经开发者 ID 签名和公证。
 
 macOS 和 Linux 随包提供静态链接 FFmpeg 和 x264 的编码模块，无需安装系统 FFmpeg。media-source 目录包含对应的上游源码、许可证及构建脚本，桥接代码在 src/video/encoder.c。Windows 从 SDL 2.0.20 源码构建启用系统输入法候选窗的 SDL2.dll。各平台均从 qwwshs/love-nuklear 的锁定提交和子模块构建，支持一次提交多个中文字符。
 

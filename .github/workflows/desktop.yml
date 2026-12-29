@@ -9,11 +9,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
   desktop:
+    if: >-
+      github.event_name != 'push' ||
+      contains(github.event.head_commit.message, '[build]') ||
+      contains(github.event.head_commit.message, '[release]')
     strategy:
       fail-fast: false
       matrix:
@@ -153,3 +157,47 @@ jobs:
           name: Dakumi-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
+
+  prerelease:
+    needs: desktop
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/future' &&
+      contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Dakumi-*
+          path: dist
+          merge-multiple: true
+      - name: Publish desktop prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          files=(dist/Dakumi-windows-x64.zip dist/Dakumi-linux-x64.tar.gz dist/Dakumi-macos-universal.tar.gz)
+          unzip -tq "${files[0]}"
+          for file in "${files[@]:1}"; do tar -tzf "$file" >/dev/null; done
+          tag="future-${GITHUB_SHA:0:12}"
+          printf '%s\n' "$MESSAGE" | sed -E 's/\[(release|build)\]//Ig; s/^[[:space:]]+//' > notes.md
+          printf '\n[提交 %s](%s/%s/commit/%s) · [构建记录](%s/%s/actions/runs/%s)\n' \
+            "${GITHUB_SHA:0:12}" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_SHA" \
+            "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" >> notes.md
+          if gh release view "$tag" --json isDraft --jq .isDraft > draft; then
+            if [[ $(cat draft) == false ]]; then
+              echo "已发布 $tag，跳过重复发布"
+              exit 0
+            fi
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
+              --title "Dakumi · $tag" --notes-file notes.md
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+          gh release view "$tag" --json url,assets,isPrerelease
