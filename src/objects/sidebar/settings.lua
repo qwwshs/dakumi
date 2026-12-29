@@ -21,7 +21,7 @@ local default_trans_index = 1
 if settings.default_trans_type == 'bezier' then
     default_trans_index = 2
 end
-
+--排版模式：属性，ui类型，后续内容combobox的选项，combobox的索引
 Gsettings.setting_type = { --类型
     { 'hit',            "switch" },
     { 'hit_sound',      "switch" },
@@ -33,6 +33,7 @@ Gsettings.setting_type = { --类型
     { 'contact_roller', "edit" },
     { 'auto_save',      "switch" },
     { 'default_trans_type', "combobox", { 'easings', 'bezier' }, default_trans_index },
+    {'beep_volume', "PercentageSlider"},
     { '',               'separator' },
     { 'bg_alpha',       "PercentageSlider" },
     { 'denom_alpha',    "PercentageSlider" },
@@ -52,7 +53,7 @@ for i, v in ipairs(Gsettings.setting_type) do
     if v[2] == "edit" then
         v.value = tostring(settings[v[1]])
     elseif v[2] == "switch" then
-        v.value = settings[v[1]] + 1
+        v.value = settings[v[1]]
     elseif v[2] == "combobox" then
         v.items = v[3]
         v.value = v[4]
@@ -68,13 +69,21 @@ function Gsettings:Nui()
             Nui:label(i18n:get(v[1]))
         end
         if v[2] == "edit" then
-            Nui:edit('field', v)
+            ui:edit('field', v)
+
         elseif v[2] == "switch" then
-            Nui:combobox(v, { 'OFF', 'ON' })
+            local temp = Nui:checkbox('',v.value == 1)
+            if temp then
+                v.value = 1
+            else
+                v.value = 0
+            end
         elseif v[2] == "combobox" then
             Nui:combobox(v, v.items)
+
         elseif v[2] == "PercentageSlider" then
             Nui:slider(0, v, 100, 1)
+
         elseif v[2] == "separator" then
             -- 获取当前widget的边界
             Nui:layoutRow('dynamic', 1, 1)
@@ -88,7 +97,7 @@ function Gsettings:Nui()
     if ui:tip(i18n:get('save')) then
         for i, v in ipairs(self.setting_type) do
             if v[2] == "switch" then
-                settings[v[1]] = v.value - 1
+                settings[v[1]] = v.value
             elseif v[2] == "combobox" then
                 settings[v[1]] = v.items[v.value]
             elseif v[2] == "PercentageSlider" then
