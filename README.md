@@ -24,6 +24,7 @@ dakumi文档请于[dakumi](http://dakumi.qwwshs.top)中访问
 > [!TAP]
 > dakumi所使用的love2d版本为11.4 
 > 为了支持中文输入法 dakumi所使用的SDL2.dll是经过修改的
+> 为了支持部分功能 dakumi所使用的nuklear是经过修改的
 
 然后将dakumi打包成以下结构的zip:
 
@@ -84,7 +85,6 @@ dakumi需要nuklear的动态运行库，放在dakumi的同级目录之下
 
 - [lovefft](https://github.com/Gennadiyev/lovefft)
 
-- [Slab](https://github.com/flamendless/Slab)
 ## 开源许可
 
 dakumi遵循宽松的MIT协议

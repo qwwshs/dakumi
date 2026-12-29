@@ -21,6 +21,7 @@ return {
     ['window_height'] = '窗口高度',
     ['mouse'] = '鼠标显示',
     ['vsync'] = '垂直同步',
+    ['paste_preview_alpha'] = '粘贴预览透明度',  
 
     -- Equalizer Panel (Gequalizer) - Audio equalizer settings  
     ['lowgain'] = '数字低增益',  
@@ -101,6 +102,11 @@ return {
     ['track_name'] = '轨道名称',
     ['parent'] = '父轨道',
     ['Scale with parent'] = '跟随父轨道缩放',
+    ['boundary_type'] = '边界类型',
+    ['left_boundary'] = '左边界',
+    ['right_boundary'] = '右边界',
+    ['reference'] = '参考',
+    ['zindex'] = '层级',
     ['hide'] = '隐藏',
     ['do_not_hide'] = '不隐藏',
     ['Filter'] = '筛选',

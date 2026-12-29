@@ -21,6 +21,7 @@ return {
     ['window_height'] = 'window height',  
     ['mouse'] = 'mouse',  
     ['vsync'] = 'vsync',  
+    ['paste_preview_alpha'] = 'paste preview alpha',  
       
     -- Equalizer Panel (Gequalizer) - Audio equalizer settings  
     ['lowgain'] = 'lowgain',  
@@ -100,7 +101,12 @@ return {
     ['track_type'] = 'track type',  
     ['track_name'] = 'track name',  
     ['parent'] = 'parent',  
-    ['Scale with parent'] = 'Scale with parent',
+    ['scale_with_parent'] = 'Scale with parent',
+    ['zindex'] = 'zindex',
+    ['boundary_type'] = 'boundary type',
+    ['left_boundary'] = 'left boundary',
+    ['right_boundary'] = 'right boundary',
+    ['reference'] = '参考',
     ['hide'] = 'hide',  
     ['do_not_hide'] = 'do not hide',  
     ['Filter'] = 'filter',  
