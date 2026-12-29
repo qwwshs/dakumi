@@ -48,7 +48,7 @@ end
 function Service.new(options)
     local self = setmetatable({}, Service)
     private[self] = {position = 0, duration = 0, playing = false, audible = false,
-        rate = 1, volume = 1, revision = 0, effects = {}}
+        rate = 1, volume = 1, revision = 0, resourceId = 0, effects = {}}
     if options then self:init(options) end
     return self
 end
@@ -74,6 +74,59 @@ function Service:init(options)
 end
 function Service:getSource() return private[self].source end -- 兼容接口；播放控制请调用服务。
 function Service:getSoundData() return private[self].data end -- 分析/绘制只读使用。
+-- resourceId 只在换歌时改变；异步插件必须携带它，拒绝旧歌曲的结果。
+function Service:getResourceId() return private[self].resourceId end
+function Service:getOriginalSoundData()
+    local s = private[self]
+    return s.original and s.original.data or s.data
+end
+function Service:hasPlaybackOverride() return private[self].original ~= nil end
+-- 临时替换播放及分析数据，保留原音频、时钟和播放参数。data=nil 恢复原音频。
+function Service:setPlaybackOverride(data, resourceId)
+    local s = private[self]
+    if resourceId ~= s.resourceId then return false, 'audio resource changed' end
+    if not s.source then return false, 'no audio source' end
+    if not data and not s.original then return true end
+    local nextSource, duration
+    if data then
+        local ok, result = pcall(function()
+            local candidate = s.backend.newSource(data, 'static')
+            local configured, err = pcall(function()
+                candidate:setPitch(s.rate)
+                candidate:setVolume(s.volume)
+                candidate:setLooping(s.preview)
+                for name in pairs(s.effects) do candidate:setEffect(name, true) end
+            end)
+            if not configured then dispose(candidate); error(err) end
+            return candidate
+        end)
+        if not ok then return failure(self, result) end
+        nextSource, duration = result, result:getDuration('seconds')
+        if math.abs(duration - s.duration) > 0.05 then
+            dispose(nextSource)
+            return false, 'replacement duration differs from original audio'
+        end
+        if not s.original then
+            if not s.data then dispose(nextSource); return false, 'original audio not decoded' end
+            s.original = {source = s.source, data = s.data, duration = s.duration}
+        end
+    else
+        nextSource, data, duration = s.original.source, s.original.data, s.original.duration
+        nextSource:setPitch(s.rate)
+        nextSource:setVolume(s.volume)
+        nextSource:setLooping(s.preview)
+        for name in pairs(s.effects) do nextSource:setEffect(name, true) end
+    end
+    s.source:pause()
+    if s.source ~= s.original.source then dispose(s.source) end
+    s.source, s.data, s.duration, s.decode = nextSource, data, duration, nil
+    if nextSource == s.original.source then s.original = nil end
+    s.revision, s.error = s.revision + 1, nil
+    align(self)
+    emit(self, 'audio:decoded', {path = s.path, revision = s.revision})
+    emit(self, 'audio:playback_changed', {resourceId = s.resourceId, overridden = s.original ~= nil})
+    return true
+end
 function Service:getPath() return private[self].path end
 function Service:getRate() return private[self].rate end
 function Service:getVolume() return private[self].volume end
@@ -121,7 +174,10 @@ function Service:setSource(source, path, preview)
     if source and source == s.source then return true end
     local duration = source and source:getDuration('seconds') or 0
     self:pause()
+    if s.original and s.original.source ~= s.source then dispose(s.original.source) end
+    s.original = nil
     if s.source then dispose(s.source) end
+    s.resourceId = s.resourceId + 1
     s.source, s.duration, s.position = source, duration, 0
     s.data, s.path, s.decode, s.error = nil, path, nil, nil
     s.playing, s.audible, s.preview = false, false, preview == true
@@ -268,6 +324,7 @@ function Service:setEffect(name, parameters)
     local ok, err = pcall(function()
         if enabled and s.backend.setEffect(name, parameters) == false then error('audio effect is unavailable') end
         if s.source and s.source:setEffect(name, enabled) == false then error('source effect is unavailable') end
+        if s.original then s.original.source:setEffect(name, enabled) end
     end)
     if not ok then return failure(self, err) end
     s.effects[name] = enabled or nil

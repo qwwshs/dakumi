@@ -28,3 +28,5 @@ dakumi.love
 !.agents/skills/dakumi-editor/
 .agents/skills/dakumi-editor/*
 !.agents/skills/dakumi-editor/SKILL.md
+
+__pycache__/
