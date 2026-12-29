@@ -115,7 +115,14 @@ jobs:
       - name: Build standalone video module
         if: runner.os != 'Windows'
         run: bash scripts/build/media.sh
+      - name: Install packaging tools
+        run: 'python -m pip install --only-binary=:all: Pillow==11.3.0'
+      - name: Install Windows icon editor
+        if: runner.os == 'Windows'
+        run: npm install --prefix deps/icons --ignore-scripts --no-audit --no-fund rcedit@4.0.1
       - name: Stage application
+        env:
+          BUILD_MESSAGE: ${{ github.event.head_commit.message }}
         run: python scripts/build/package.py
       - name: Verify both architectures in the macOS archive
         if: runner.os == 'macOS'
@@ -178,17 +185,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           files=(dist/Dakumi-windows-x64.zip dist/Dakumi-linux-x64.tar.gz dist/Dakumi-macos-universal.tar.gz)
           unzip -tq "${files[0]}"
           for file in "${files[@]:1}"; do tar -tzf "$file" >/dev/null; done
           tag="future-${GITHUB_SHA:0:12}"
-          printf '%s\n' "$MESSAGE" | sed -E 's/\[(release|build)\]//Ig; s/^[[:space:]]+//' > notes.md
-          printf '\n[提交 %s](%s/%s/commit/%s) · [构建记录](%s/%s/actions/runs/%s)\n' \
-            "${GITHUB_SHA:0:12}" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_SHA" \
-            "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" >> notes.md
+          tar -xOf "${files[1]}" Dakumi-linux-x64/build/release.md > notes.md
+          version=$(tar -xOf "${files[1]}" Dakumi-linux-x64/build/info.json | jq -er .version)
+          test -s notes.md
           if gh release view "$tag" --json isDraft --jq .isDraft > draft; then
             if [[ $(cat draft) == false ]]; then
               echo "已发布 $tag，跳过重复发布"
@@ -196,7 +201,7 @@ jobs:
             fi
           else
             gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
-              --title "Dakumi · $tag" --notes-file notes.md
+              --title "Dakumi $version · $tag" --notes-file notes.md
           fi
           gh release upload "$tag" "${files[@]}" --clobber
           gh release edit "$tag" --draft=false --prerelease --latest=false
