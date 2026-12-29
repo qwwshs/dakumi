@@ -1,6 +1,8 @@
 --edit区域渲染
 local ChartService = require("src.services.chartService")
 local CoordinateService = require("src.services.coordinateService")
+local NoteSkin = require("src.services.noteSkin")
+local ThemeService = require("src.services.themeService")
 local demoInEdit = object:new('demoInEdit')
 demoInEdit.__index = demoInEdit   -- 原型：标签页实例共享方法与图像
 
@@ -155,8 +157,6 @@ function demoInEdit:load()
     self.ui_hold_tail = isImage.hold_tail
     self.note_w = play.layout.edit.interval
 
-    self._width, self._height = self.ui_note:getDimensions() -- 得到宽高
-    self._scale_w = 1 / self._width * self.note_w
     self.layout = play.layout.edit
 end
 
@@ -234,7 +234,7 @@ local previous_frame_starting_point_event = 1 -- 上一帧的event遍历起点
 
 function demoInEdit:draw(pos, istrack)
     if self.tabbed then
-        -- 标签页窗口：裁剪/遮罩/标题与内容全部由实例自身绘制，tabs 只需定位 x 并调用 draw
+        -- 标签页窗口：内容、裁剪与不可编辑遮罩由实例绘制；顶部数值条由 tabs 用 Nuklear 绘制。
         local ly = tabs.layout
         local wx = self.x
         if wx >= play.layout.x + play.layout.w or wx + ly.tabW <= play.layout.x then
@@ -251,15 +251,6 @@ function demoInEdit:draw(pos, istrack)
                     play.layout.edit.interval, ly.region.h)
             end
         end
-        -- 窗口顶部轨道标签（显示该 edit 区域所属轨道）
-        love.graphics.setColor(0, 0, 0, 0.6)
-        love.graphics.rectangle('fill', wx, ly.region.y, w, 20)
-        love.graphics.setColor(1, 1, 1)
-        local str = ''
-        if self.tab.track == 0 then
-            str = '(' .. i18n:get('now_track') .. ')'
-        end
-        love.graphics.printf(tabs:tabTitle(self.tab) .. str, wx + 4, ly.region.y + 3, w - 8, 'left')
         love.graphics.setScissor()
         return
     end
@@ -270,8 +261,14 @@ function demoInEdit:draw(pos, istrack)
     self:drawEditContent(pos or play.layout.edit.x, istrack or track.track)
 end
 
--- 绘制单个 edit 窗口内容：波形/轨道/note/event/信息（不含裁剪与标签页遮罩/标题）
+-- 绘制单个 edit 窗口内容：波形/轨道/note/event（不含 Nuklear 信息板）
 function demoInEdit:drawEditContent(pos, istrack)
+    -- edit 画布可由主题覆盖，日间未配置时保持较深底色。
+    local canvasColor = ThemeService:editorColor(settings.theme, 'canvas')
+    if canvasColor or settings.theme == 'light' then
+        love.graphics.setColor(canvasColor or {0.38, 0.40, 0.44, 1})
+        love.graphics.rectangle('fill', pos, self.layout.y, self.layout.w, self.layout.h)
+    end
     local one_track_w = self.layout.oneTrackW
     local interval = self.layout.interval
     local track_x, track_y, track_w, track_h = self.layout.x, self.layout.y, self.layout.w, self.layout.h
@@ -279,7 +276,6 @@ function demoInEdit:drawEditContent(pos, istrack)
     local all_track_pos = play:get_all_track_pos()
     local all_track = fTrack:track_get_all_track()
     local note_h = settings.note_height --25 * denom.scale
-    local _scale_h = 1 / self._height * note_h
 
     local trackleft = {} --每个轨道的左边距（随窗口位置变化）
     for i = 1, #trackSequence do
@@ -302,6 +298,7 @@ function demoInEdit:drawEditContent(pos, istrack)
     love.graphics.rectangle("fill", pos + interval * #trackSequence, track_y, 3, track_h)
 
     --判定线
+    love.graphics.setColor(ThemeService:judgeColor(settings.theme, 'edit') or {1, 1, 1, 1})
     love.graphics.rectangle("line", pos, settings.judge_line_y, track_w, 10)
 
     love.graphics.setColor(1, 1, 1)
@@ -317,8 +314,6 @@ function demoInEdit:drawEditContent(pos, istrack)
     previous_frame_starting_point_event = 0
     previous_frame_beat = beat.nowbeat
     
-    local note_h2 = 0
-    local _scale_h2 = 0
     local y = 0
     local y2 = 0
     for i = index_start, ChartService:getNoteCount() do
@@ -332,21 +327,20 @@ function demoInEdit:drawEditContent(pos, istrack)
             if math.intersect(y, y2, WINDOW.h + note_h, -note_h) then
                 if previous_frame_starting_point == 0 then previous_frame_starting_point = i end
                 if n:isNote() then
-                    love.graphics.draw(self.ui_note, trackleft.note, y - note_h, 0, self._scale_w, _scale_h)
+                    NoteSkin.draw('note', self.ui_note, trackleft.note, y - note_h, self.note_w, note_h)
                 elseif n:isWipe() then
-                    love.graphics.draw(self.ui_wipe, trackleft.note, y - note_h, 0, self._scale_w, _scale_h)
+                    NoteSkin.draw('wipe', self.ui_wipe, trackleft.note, y - note_h, self.note_w, note_h)
                 else --hold
-                    note_h2 = y - y2 - note_h * 2
-                    _scale_h2 = 1 / self._height * note_h2
-                    love.graphics.draw(self.ui_hold, trackleft.note, y - note_h, 0, self._scale_w, _scale_h)        -- 头
-                    love.graphics.draw(self.ui_hold_tail, trackleft.note, y2, 0, self._scale_w, _scale_h)           -- 尾
-                    love.graphics.draw(self.ui_hold_body, trackleft.note, y2 + note_h, 0, self._scale_w, _scale_h2) --身
+                    local note_h2 = y - y2 - note_h * 2
+                    NoteSkin.draw('hold_head', self.ui_hold, trackleft.note, y - note_h, self.note_w, note_h)
+                    NoteSkin.draw('hold_tail', self.ui_hold_tail, trackleft.note, y2, self.note_w, note_h)
+                    NoteSkin.draw('hold_body', self.ui_hold_body, trackleft.note, y2 + note_h, self.note_w, note_h2)
                     if n:getNoteHead() == 1 then
-                        love.graphics.draw(self.ui_note, trackleft.note, y - note_h, 0, self._scale_w / 2, _scale_h)
+                        NoteSkin.draw('note', self.ui_note, trackleft.note, y - note_h, self.note_w / 2, note_h)
                     end
                     if n:getWipeHead() == 1 then
-                        love.graphics.draw(self.ui_wipe, trackleft.note + self.note_w / 2, y - note_h, 0, self._scale_w / 2,
-                            _scale_h)
+                        NoteSkin.draw('wipe', self.ui_wipe, trackleft.note + self.note_w / 2, y - note_h,
+                            self.note_w / 2, note_h)
                     end
                 end
                 if n:isFakeNote() then --假note
@@ -367,11 +361,10 @@ function demoInEdit:drawEditContent(pos, istrack)
         local y = CoordinateService:toY(thelocal_hold:getBeat())
         local y2 = CoordinateService:toY(beat:toNearby(CoordinateService:yToBeat(mouse.y)))
         local note_h2 = y - y2 - note_h * 2
-        local _scale_h2 = 1 / self._height * note_h2
         if math.intersect(y, y2, track_y + track_h + note_h, -note_h) then
-            love.graphics.draw(self.ui_hold, trackleft.note, y - note_h, 0, self._scale_w, _scale_h)        --头
-            love.graphics.draw(self.ui_hold_body, trackleft.note, y2 + note_h, 0, self._scale_w, _scale_h2) --身
-            love.graphics.draw(self.ui_hold_tail, trackleft.note, y2, 0, self._scale_w, _scale_h)           --尾
+            NoteSkin.draw('hold_head', self.ui_hold, trackleft.note, y - note_h, self.note_w, note_h)
+            NoteSkin.draw('hold_body', self.ui_hold_body, trackleft.note, y2 + note_h, self.note_w, note_h2)
+            NoteSkin.draw('hold_tail', self.ui_hold_tail, trackleft.note, y2, self.note_w, note_h)
         end
     end
 
@@ -391,7 +384,7 @@ function demoInEdit:drawEditContent(pos, istrack)
 
     --event渲染
     local event_h = settings.note_height
-    local event_w = play.layout.edit.oneTrackW
+    local event_w = self.note_w
     local x_offset = ChartService:getPreferenceField('x_offset')
     local event_scale = ChartService:getPreferenceField('event_scale')
 
@@ -402,15 +395,14 @@ function demoInEdit:drawEditContent(pos, istrack)
             local y = CoordinateService:toY(e:getBeat())
             local y2 = CoordinateService:toY(e:getBeat2())
             local event_h2 = y - y2 - event_h * 2
-            local _scale_h2 = 1 / self._height * event_h2
             local x_pos = trackleft[e:getType()]
             if math.intersect(y, y2, WINDOW.h + note_h, -note_h) then
                 if previous_frame_starting_point_event == 0 then previous_frame_starting_point_event = i end
-                love.graphics.draw(self.ui_hold, x_pos, y - event_h, 0, self._scale_w, _scale_h)        -- 头
+                NoteSkin.draw('hold_head', self.ui_hold, x_pos, y - event_h, event_w, event_h) -- 头
                 love.graphics.printf(e:getFrom(), x_pos, y - event_h, interval, 'center')
-                love.graphics.draw(self.ui_hold_body, x_pos, y2 + event_h, 0, self._scale_w, _scale_h2) --身
+                NoteSkin.draw('hold_body', self.ui_hold_body, x_pos, y2 + event_h, event_w, event_h2) -- 身
 
-                love.graphics.draw(self.ui_hold_tail, x_pos, y2, 0, self._scale_w, _scale_h)            --尾
+                NoteSkin.draw('hold_tail', self.ui_hold_tail, x_pos, y2, event_w, event_h) -- 尾
                 love.graphics.printf(e:getTo(), x_pos, y2, interval, 'center')
                 -- beizer曲线
                 for k = 1, 10 do
@@ -433,13 +425,12 @@ function demoInEdit:drawEditContent(pos, istrack)
         local y = CoordinateService:toY(thelocal_event:getBeat())
         local y2 = CoordinateService:toY(beat:toNearby(CoordinateService:yToBeat(mouse.y)))
         local event_h2 = y - y2 - event_h * 2
-        local _scale_h2 = 1 / self._height * event_h2
         local x_pos = trackleft[thelocal_event:getType()]
 
         if math.intersect(y, y2, WINDOW.h + note_h, -note_h) then
-            love.graphics.draw(self.ui_hold, x_pos, y - note_h, 0, self._scale_w, _scale_h)         --头
-            love.graphics.draw(self.ui_hold_body, x_pos, y2 + event_h, 0, self._scale_w, _scale_h2) --身
-            love.graphics.draw(self.ui_hold_tail, x_pos, y2, 0, self._scale_w, _scale_h)            --尾
+            NoteSkin.draw('hold_head', self.ui_hold, x_pos, y - event_h, event_w, event_h) -- 头
+            NoteSkin.draw('hold_body', self.ui_hold_body, x_pos, y2 + event_h, event_w, event_h2) -- 身
+            NoteSkin.draw('hold_tail', self.ui_hold_tail, x_pos, y2, event_w, event_h) -- 尾
         end
     end
 
@@ -453,27 +444,6 @@ function demoInEdit:drawEditContent(pos, istrack)
         love.graphics.rectangle("fill", trackleft[se:getType()], y2, interval, y - y2)
     end
 
-    love.graphics.setColor(play.colors.black_half)
-    love.graphics.rectangle("fill", pos, settings.judge_line_y + 10, track_w + 3, WINDOW.h - settings.judge_line_y) --遮罩
-    love.graphics.setColor(1, 1, 1)                                                                                 --现在节拍
-    love.graphics.print(i18n:get('beat') .. ":" .. math.roundToPrecision(beat.nowbeat, 100), pos,
-        settings.judge_line_y + 20)
-    love.graphics.print(i18n:get('time') .. ":" .. math.roundToPrecision(time.nowtime, 100), pos,
-        settings.judge_line_y + 40)
-    local now_x, now_w = fEvent:get(istrack, beat.nowbeat, true)
-    local track_w0thenShow = ChartService:getTrackField(istrack, 'w0thenShow')
-    local track_name = ChartService:getTrackField(istrack, 'name')
-    love.graphics.print(i18n:get('x') .. ":" .. math.roundToPrecision(now_x, 100), pos + 100,
-            settings.judge_line_y + 20)
-    love.graphics.print(i18n:get('w') .. ":" .. math.roundToPrecision(now_w, 100), pos + 200,
-            settings.judge_line_y + 20)
-    if track_w0thenShow == 0 then
-        love.graphics.print(i18n:get('hide'), pos + 200, settings.judge_line_y + 40)
-    else
-        love.graphics.print(i18n:get('do_not_hide'), pos + 200, settings.judge_line_y + 40)
-    end
-    love.graphics.print(i18n:get('track') .. ":" .. istrack, pos, settings.judge_line_y + 60)
-    love.graphics.print(i18n:get('track_name') .. ":" .. track_name, pos, settings.judge_line_y + 80)
 end
 
 return demoInEdit

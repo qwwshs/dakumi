@@ -86,21 +86,26 @@ PluginManager = require("src.utils.plugin")
 local ChartService = require("src.services.chartService")
 local CoordinateService = require("src.services.coordinateService")
 local AudioService = require("src.services.audioService")
+local ThemeService = require("src.services.themeService")
+ThemeService:load(PATH.usersPath.ui .. 'theme.yml')
 
 --- 插件上下文：提供给插件的服务访问接口
 PluginManager:init({
+    root = room,              -- 根场景，可按路径定位任意 room/group
+    input = input,            -- 快捷键查询
     chart = ChartService,      -- 谱面数据服务
     coord = CoordinateService, -- 坐标转换服务
     audio = AudioService,      -- 音频服务
     beat = beat,               -- 节拍计算模块
-    settings = nil,            -- 设置（运行时由 settings.lua 加载后赋值）
-    i18n = nil,                -- 国际化（运行时由 i18n.lua 加载后赋值）
+    settings = settings,       -- 用户设置（场景模块已完成加载）
+    i18n = i18n,               -- 国际化
     WINDOW = WINDOW,           -- 窗口信息
     PATH = PATH,               -- 路径配置
 })
 
 Nui = nuklear.newUI()
-Nui:styleLoadColors({
+local uiThemeColors = {
+  dark = {
     ['text'] = '#FFFFFF',                    -- 亮灰色文字
     ['window'] = '#000000',                  -- 更深的窗口背景
     ['header'] = '#202020',                  -- 头部背景
@@ -130,15 +135,54 @@ Nui:styleLoadColors({
     ['scrollbar cursor hover'] = '#505050',  -- 滚动条光标悬停
     ['scrollbar cursor active'] = '#1E6F9F', -- 滚动条光标激活（蓝色）
     ['tab header'] = '#202020'               -- 标签页头部
-})
+  },
+  light = {
+    ['text'] = '#25282C', ['window'] = '#F1F2F4', ['header'] = '#D9DDE2',
+    ['border'] = '#B8BEC6', ['button'] = '#E4E7EB', ['button hover'] = '#D1D7DE',
+    ['button active'] = '#B7C6D8', ['toggle'] = '#D9DDE2', ['toggle hover'] = '#CBD2DA',
+    ['toggle cursor'] = '#4387C5', ['select'] = '#E4E7EB', ['select hover'] = '#D1D7DE',
+    ['select active'] = '#C7D2DF', ['slider'] = '#D9DDE2', ['slider cursor'] = '#4387C5',
+    ['slider cursor hover'] = '#3478B6', ['slider cursor active'] = '#28649A',
+    ['property'] = '#E4E7EB', ['edit'] = '#FFFFFF', ['edit cursor'] = '#25282C',
+    ['combo'] = '#FFFFFF', ['chart'] = '#E4E7EB', ['chart color'] = '#4387C5',
+    ['chart color highlight'] = '#D94A4A', ['scrollbar'] = '#D9DDE2',
+    ['scrollbar cursor'] = '#AEB6C0', ['scrollbar cursor hover'] = '#929DAA',
+    ['scrollbar cursor active'] = '#4387C5', ['tab header'] = '#D9DDE2'
+  }
+}
+
+function setUiTheme(theme)
+    theme = theme == 'light' and 'light' or 'dark'
+    settings.theme = theme
+    Nui:styleLoadColors(ThemeService:nuklearColors(theme, uiThemeColors[theme]))
+    if isImage and isImage.setTheme then isImage:setTheme(theme) end
+    for _, name in ipairs({'play', 'demo', 'menu', 'editTool'}) do
+        local ok, colors = pcall(require, 'config.colors.' .. name)
+        if ok then
+            ThemeService:restoreColors(colors, name)
+            if colors.setTheme then colors.setTheme(theme) end
+            ThemeService:overrideColorTable(colors, name == 'editTool' and 'edit_tool' or name, theme)
+        end
+    end
+    local background = ThemeService:backgroundColor(theme)
+    if background then
+        love.graphics.setBackgroundColor(unpack(background))
+    elseif theme == 'light' then
+        love.graphics.setBackgroundColor(0.93, 0.94, 0.96, 1)
+    else
+        love.graphics.setBackgroundColor(0, 0, 0, 1)
+    end
+end
+
+setUiTheme(settings.theme)
 
 Nui:stylePush {
     ['window'] = { ['rounding'] = 0 },
     ['button'] = {
         ['rounding'] = 0,
         ['text alignment'] = 'centered',     -- 文字居中
-        -- 图片对齐需要通过 image padding 来调整
-        ['image padding'] = { x = 0, y = 0 } -- 移除图片内边距
+        -- 纯图片按钮由 ui:imageButton 按原始比例绘制；此项仅作用于 Nuklear 内置图片按钮。
+        ['image padding'] = { x = 0, y = 0 }
     },
     ['contextual button'] = { ['rounding'] = 0 },
     ['menu button'] = { ['rounding'] = 0 },
@@ -190,6 +234,7 @@ room:load("start")
 
 function love.load(arg)
     math.randomseed(os.time()) --随机数种子
+    setUiTheme(settings.theme)
 
     --文件夹创建与检查
     nativefs.mount(PATH.base)
@@ -200,6 +245,9 @@ function love.load(arg)
 
     nativefs.unmount(PATH.base)
 
+    -- 插件目录统一负责发现和注册；此时日志目录、场景和 Nui 均已就绪。
+    PluginManager.ctx.ui = Nui
+    PluginManager.loadResult = require('plugins.init')(PluginManager)
     room("load")
 end
 

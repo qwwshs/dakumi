@@ -25,3 +25,56 @@ isImage = {
     hit = love.graphics.newImage("assets/img/hit.png"),
     hit_light = love.graphics.newImage("assets/img/hit_light.png"),
 }
+
+-- UI 图标缓存：主题可指定图标颜色；默认日间图标转深色，并保留原始透明度。
+local uiIconPaths = {
+    add = "assets/img/add.png", sub = "assets/img/sub.png",
+    isbreak = "assets/img/break.png", up = "assets/img/up.png",
+    down = "assets/img/down.png", close = "assets/img/close.png",
+    save = "assets/img/save.png", play = "assets/img/play.png",
+    pause = "assets/img/pause.png", github = "assets/img/github-mark-white.png",
+}
+local uiIconCache = { dark = {}, light = {} }
+local ThemeService = require('src.services.themeService')
+
+local function makeUiIcon(path, theme, name)
+    local data = love.image.newImageData(path)
+    local tint = ThemeService:iconColor(theme, name)
+    if tint then
+        data:mapPixel(function(x, y, r, g, b, a)
+            return tint[1], tint[2], tint[3], a * tint[4]
+        end)
+    elseif theme == 'light' then
+        data:mapPixel(function(x, y, r, g, b, a)
+            -- 灰度抗锯齿仍由 alpha 保留，颜色统一为深灰。
+            return 0.16, 0.17, 0.19, a
+        end)
+    end
+    return love.graphics.newImage(data)
+end
+
+function isImage:setTheme(theme)
+    theme = theme == 'light' and 'light' or 'dark'
+    local previousSave = self.save
+    for name, path in pairs(uiIconPaths) do
+        if not uiIconCache[theme][name] then
+            uiIconCache[theme][name] = makeUiIcon(path, theme, name)
+        end
+        self[name] = uiIconCache[theme][name]
+    end
+
+    -- 这些对象在模块加载时保存了图像引用，需要一并刷新。
+    if menuUI and menuUI.fileTool then
+        menuUI.fileTool[1].img = self.dakumi
+        menuUI.fileTool[2].img = self.github
+    end
+    if editTool and editTool.objects then
+        for _, object in ipairs(editTool.objects) do
+            if object.img == previousSave then object.img = self.save end
+        end
+    end
+    if musicPlay then
+        musicPlay.img = music_play and self.pause or self.play
+        musicPlay.img2 = music_play and self.play or self.pause
+    end
+end

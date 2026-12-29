@@ -9,7 +9,7 @@ local file_extension = {
 }
 menu                 = room:new('menu')
 menu.color           = colors
-room:addRoom(menu)
+room:addRoom(menu, 0)
 
 
 --选择的歌曲的房间
@@ -269,7 +269,13 @@ function menu:update(dt)
         Nui:layoutRow('dynamic', layout.chartTool.h, layout.chartTool.cols)
         for i, obj in ipairs(menuUI.chartTool) do
             if obj.type == 'button' then
-                if Nui:button(i18n:get(obj.text), obj.img) then
+                local pressed
+                if obj.img and obj.text == '' then
+                    pressed = ui:imageButton(obj.img)
+                else
+                    pressed = Nui:button(i18n:get(obj.text), obj.img)
+                end
+                if pressed then
                     obj.func()
                 end
             end
@@ -281,7 +287,13 @@ function menu:update(dt)
         Nui:layoutRow('dynamic', layout.fileTool.h, layout.fileTool.cols)
         for i, obj in ipairs(menuUI.fileTool) do
             if obj.type == 'button' then
-                if Nui:button(i18n:get(obj.text), obj.img) then
+                local pressed
+                if obj.img and obj.text == '' then
+                    pressed = ui:imageButton(obj.img)
+                else
+                    pressed = Nui:button(i18n:get(obj.text), obj.img)
+                end
+                if pressed then
                     obj.func()
                 end
             end
@@ -354,6 +366,5 @@ function menu:filedropped(file) -- 文件拖入
     menu:flushed() --重新加载
 end
 
-menu:addObject(require 'src.objects.menu.select_music')
-menu:addObject(require 'src.objects.menu.select_chart')
-menu:addObject(require 'plugins.fft')    -- 插件化：FFT 频谱分析器
+menu:addObject(require 'src.objects.menu.select_music', 10)
+menu:addObject(require 'src.objects.menu.select_chart', 20)
