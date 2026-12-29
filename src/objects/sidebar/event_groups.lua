@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 -- 事件组管理。组内事件使用编辑区的普通事件操作，侧边栏只负责进出编辑模式。
 local ChartService = require('src.services.chartService')
 local demoInEdit = require('src.objects.play.demoInEdit')
@@ -103,7 +104,7 @@ function Ggroups:Nui()
     local editing = ChartService:isEditingEventGroup()
     if editing then
         Nui:label(i18n:get('event_group.selected') .. ': ' .. editing)
-        if Nui:button(i18n:get('event_group.exit')) then
+        if widgets.button(i18n:get('event_group.exit')) then
             self:exitGroup(true)
         end
         return
@@ -111,7 +112,7 @@ function Ggroups:Nui()
 
     Nui:label(i18n:get('event_group.list'))
     for _, name in ipairs(ChartService:getEventGroupNames()) do
-        if Nui:button(name) then
+        if widgets.button(name) then
             self:selectGroup(name)
             return
         end
@@ -119,7 +120,7 @@ function Ggroups:Nui()
     Nui:label(i18n:get('event_group.name'))
     ui:edit('field', self.nameInput)
     Nui:layoutRow('dynamic', height, 2)
-    if Nui:button(i18n:get('event_group.create')) then
+    if widgets.button(i18n:get('event_group.create')) then
         local name = self.nameInput.value
         if ChartService:getEventGroup(name) then
             showError()
@@ -129,7 +130,7 @@ function Ggroups:Nui()
         end
         return
     end
-    if Nui:button(i18n:get('event_group.rename')) and self.selectedName then
+    if widgets.button(i18n:get('event_group.rename')) and self.selectedName then
         local name = self.nameInput.value
         local data = ChartService:getEventGroup(self.selectedName)
         local ok = data and ChartService:putEventGroup(name, data, self.selectedName,
@@ -141,7 +142,7 @@ function Ggroups:Nui()
     end
     if self.selectedName and ChartService:getEventGroup(self.selectedName) then
         Nui:layoutRow('dynamic', height, 1)
-        if Nui:button(i18n:get('event_group.delete')) then
+        if widgets.button(i18n:get('event_group.delete')) then
             ChartService:deleteEventGroup(self.selectedName)
             self.selectedName = nil
             self.nameInput.value = ''

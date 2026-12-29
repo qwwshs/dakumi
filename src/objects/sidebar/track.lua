@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 -- 轨道列表与筛选界面
 local ChartService = require('src.services.chartService')
 local Gtrack = group:new('track')
@@ -115,7 +116,7 @@ end
 function Gtrack:Nui()
     Nui:layoutRow('dynamic', 32, {0.45, 0.55})
     Nui:label(i18n:get('track_filter.current') .. ': ' .. tostring(track.track))
-    if Nui:button(i18n:get('track_filter.edit_current')) then
+    if widgets.button(i18n:get('track_filter.edit_current')) then
         sidebar:to('track edit', track.track)
         return
     end
@@ -129,21 +130,31 @@ function Gtrack:NuiList()
     local allTrackPos = play:get_all_track_pos() or {}
 
     Nui:layoutRow('dynamic', layout.uiH, {0.78, 0.22})
+    local byName = self.turnOnFilter.value and self.filterMode.value==2
+    local empty={x=0,w=0}
     for _, trackId in ipairs(allTrack) do
-        local name = ChartService:getTrackField(trackId, 'name')
-        local trackType = ChartService:getTrackField(trackId, 'type')
-        local position = allTrackPos[trackId] or {x = 0, w = 0}
+        local name = byName and ChartService:getTrackField(trackId,'name')
+        local position = allTrackPos[trackId] or empty
         if self:matches(trackId, position, name) then
+            -- 保持宿主的滚动高度，屏幕外的行只推进布局，不格式化文本或注册按钮。
+            local _,y,_,h=Nui:widgetBounds()
+            if self.listBounds and (y+h<=self.listBounds.y or y>=self.listBounds.y+self.listBounds.h) then
+                Nui:label('')
+                Nui:label('')
+                goto nextTrack
+            end
+            if not byName then name=ChartService:getTrackField(trackId,'name') end
             local label = string.format('%d   X %.2f   W %.2f', trackId, position.x, position.w)
             if name and name ~= '' then label = label..'   '..name end
             if trackId == track.track then label = '•  '..label end
-            if Nui:button(label) then track:to('track', trackId) end
-            if Nui:widgetIsHovered() then Nui:tooltip(label..'   '..tostring(trackType or '')) end
-            if Nui:button(i18n:get('edit')) then
+            if widgets.button(label,'select.'..trackId) then track:to('track', trackId) end
+            if Nui:widgetIsHovered() then Nui:tooltip(label..'   '..tostring(ChartService:getTrackField(trackId,'type') or '')) end
+            if widgets.button(i18n:get('edit'),'edit.'..trackId) then
                 sidebar:to('track edit', trackId)
                 break
             end
         end
+        ::nextTrack::
     end
 end
 
@@ -152,12 +163,12 @@ function Gtrack:drawFilter()
     self.comboHeaders = {}
     self.comboPopup = nil
     Nui:layoutRow('dynamic', layout.uiH, 1)
-    if Nui:button(i18n:get('track_filter.title')) then
+    if widgets.button(i18n:get('track_filter.title')) then
         self.filterExpanded = not self.filterExpanded
     end
     if self.filterExpanded then
         Nui:layoutRow('dynamic', layout.uiH, 1)
-        Nui:checkbox(i18n:get('Filter'), self.turnOnFilter)
+        widgets.checkbox(i18n:get('Filter'), self.turnOnFilter)
         self:drawCombobox('mode', self.filterMode, {
             i18n:get('track_filter.position'),
             i18n:get('track_filter.name'),

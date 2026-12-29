@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local safeInput = require("src.utils.safeInput")
 --events界面
 local ChartService = require("src.services.chartService")
@@ -183,13 +184,13 @@ function Gevents:Nui()
         Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
     end
 
-    if Nui:button(i18n:get('do')) then
+    if widgets.button(i18n:get('do')) then
         self:eventsDo()
     end
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
 
     Nui:label(i18n:get("quick_adjustments"))
-    if Nui:slider(0,self.trans_type,2,1) then
+    if widgets.slider(0,self.trans_type,2,1) then
         self:transToType()
     end
 

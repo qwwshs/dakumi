@@ -1,10 +1,11 @@
+local widgets = require 'src.ui.widgets'
 --Nui的封装
 local ui = object:new('ui')
 
 -- 图片按钮保留完整点击区域，图标按原始比例居中绘制。
 function ui:imageButton(img, padding)
     local x, y, w, h = Nui:widgetBounds()
-    local pressed = Nui:button('')
+    local pressed = widgets.button('')
     local imageW, imageH = img:getDimensions()
     local inset = padding or 6
     local fitW = math.max(0, w - inset * 2)
@@ -29,7 +30,7 @@ function ui:tip(...)
         ['text normal'] = text,
         ['text hover'] = text, ['text active'] = text,
     }})
-    local res = Nui:button((...))
+    local res = widgets.button((...))
     Nui:stylePop()
     return res
 end
@@ -39,16 +40,9 @@ function ui:transOrgin()
     Nui:scale(WINDOW.scale, WINDOW.scale)
 end
 
-function ui:edit(istype,vtable)
-    local keyboard = require('src.utils.input'):getUIKeyboard()
-    if keyboard['ctrl'] and keyboard['a'] then
-        Nui:editSetSelection(0, utf8.len(vtable.value))
-    end
-    local state,changed=Nui:edit(istype,vtable)
-    -- 只取消当前单行控件的焦点；同窗口其他 field 不能抢走多行 box 的 Enter。
-    if keyboard['return'] and istype~='box' and
-        (state=='active' or state=='activated' or state=='commited') then Nui:editUnfocus() end
-    return state,changed
+-- 兼容已有插件的 ui:edit 接口。
+function ui:edit(kind,state)
+    return require('src.ui.textField').edit(kind,state)
 end
 
 return ui

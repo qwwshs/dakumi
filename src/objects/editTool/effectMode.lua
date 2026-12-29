@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 -- 工具栏效果编辑开关；复用五列布局、事件放置与属性页。
 local Chart=require('src.services.chartService')
 local clipboard=require('src.utils.clipboard')
@@ -47,7 +48,7 @@ function mode:Nui()
     end
     local x,y,w,h=Nui:widgetBounds()
     self.buttonBounds={x=x,y=y,w=w,h=h}
-    if Nui:button(i18n:get(Chart:isEditingEffect() and 'effect_editor.exit' or 'effect_editor.enter')) then
+    if widgets.button(i18n:get(Chart:isEditingEffect() and 'effect_editor.exit' or 'effect_editor.enter')) then
         self:toggle()
     end
 end

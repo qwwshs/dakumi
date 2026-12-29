@@ -90,7 +90,7 @@ function Router:dispatch(method, ...)
         local consumed = self:ui(method, ...)
         local scene = self:activeScene()
         if scene and scene.inputBeforeUI and scene:inputBeforeUI(method, key, args[2], args[3]) then return true end
-        if consumed then return true end
+        if consumed or (controls and controls.text) then return true end
         self.keys[key] = true
         self:setKey(key, true)
         self:scene(method, sceneKey(key), args[2], args[3])
@@ -112,11 +112,13 @@ function Router:dispatch(method, ...)
             return true
         end
         if not modal and scene and scene.inputBeforeUI and scene:inputBeforeUI(method, x, y, button) then
+            if controls then controls:blur() end
             self.buttons[button] = 'control'
             s.mouse.down = true
             return true
         end
         if not modal and button==1 and controls and controls:press(x,y) then
+            controls:blur()
             self.buttons[button]='widget'
             s.mouse.down=true
             return true
@@ -165,7 +167,7 @@ function Router:dispatch(method, ...)
         return consumed
     elseif method == 'textinput' then
         if modal or (controls and controls.popup) then return true end
-        if self:ui(method, ...) then return true end
+        if self:ui(method, ...) or (controls and controls.text) then return true end
         self:scene(method, ...)
     end
 end

@@ -48,7 +48,7 @@ if not ok then
 end
 love.run = run
 local gameLoad, gameUpdate, gameDraw = love.load, love.update, love.draw
-local frame = -8
+local frame = -19
 function love.errorhandler(message)
     print(debug.traceback(tostring(message)))
     local report=rawOpen(project..'/.zcode/editor_input_love.txt','w')
@@ -98,7 +98,7 @@ end
 
 function love.update(dt)
     frame = frame + 1
-    if frame <= 0 then
+    if frame >= -7 and frame <= 0 then
         local style = ({'github','brutalist','dakumi','material'})[math.floor((frame+7)/2)+1]
         settings.ui_style = style
         setUiTheme(frame % 2 == 0 and 'dark' or 'light')
@@ -109,7 +109,53 @@ function love.update(dt)
     Nui:frameBegin()
     gameUpdate(0.016)
     Nui:frameEnd()
-    if frame == -4 then
+    if frame == -18 then
+        sidebar:to('settings')
+    elseif frame == -17 then
+        local ctx=require 'src.ui.controls'
+        local page=sidebar:getGroup('settings')
+        local field=page.setting_type[2]
+        assert(field[1]=='ui_style')
+        for _,item in ipairs(ctx.items) do
+            if item.id:find(tostring(field),1,true) then
+                point(item.x+20,item.y+item.h/2)
+                love.mousepressed(mouse.x,mouse.y,1,false,1)
+                love.mousereleased(mouse.x,mouse.y,1,false,1)
+                break
+            end
+        end
+    elseif frame == -16 then
+        local popup=assert(require('src.ui.controls').popup,'settings select did not open')
+        assert(#popup.items==4 and popup.bounds.y+popup.bounds.h<=WINDOW.h)
+        point(popup.bounds.x+40,popup.bounds.y+popup.row*3+15)
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == -15 then
+        local field=sidebar:getGroup('settings').setting_type[2]
+        assert(field.value==4 and not require('src.ui.controls').popup,'settings select not applied')
+        field.value=1
+        sidebar:to('nil')
+        print('PASS: sidebar theme selection, same-frame click and popup bounds')
+    elseif frame == -12 then
+        AudioService:pause()
+        point(102,110)
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+    elseif frame == -11 then
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == -10 then
+        assert(require('src.ui.controls').text==denom.useToDenom,'number entry did not acquire focus')
+        tapKey('space')
+        assert(not AudioService:isPlaying(),'text focus leaked Space to playback')
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == -9 then
+        assert(AudioService:isPlaying() and not require('src.ui.controls').text,'button failed to clear text focus')
+        AudioService:pause()
+    elseif frame == -8 then
+        assert(not require('src.ui.controls').text,'text focus returned without a click')
+        print('PASS: text focus, shortcut isolation and pointer transfer')
+    elseif frame == -4 then
         AudioService:pause()
         pointTool('play pause')
         love.mousepressed(mouse.x,mouse.y,1,false,1)

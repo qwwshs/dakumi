@@ -4,10 +4,16 @@ Context.__index = Context
 Context.layer = {canvas=100, panel=200, toolbar=300, popup=400, menu=500, modal=700}
 
 function Context.new()
-    return setmetatable({items={}, queue={}}, Context)
+    return setmetatable({items={}, queue={},pool={}}, Context)
+end
+
+function Context:blur()
+    if self.text then self.blurTarget=self.text end
+    self.text=nil
 end
 
 function Context:cancel()
+    self:blur()
     self.pressed, self.focused, self.hovered = nil, nil, nil
     self.queue = {}
     if self.popup then self:close() end
@@ -16,11 +22,29 @@ end
 function Context:begin(scope)
     if scope ~= self.scope then self:cancel() end
     self.scope = scope
-    for i=#self.items,1,-1 do self.items[i]=nil end
+    self.textSeen=false
+    -- 按住的记录保留到释放，其余命中对象复用并解除业务闭包引用。
+    for i=#self.items,1,-1 do
+        local item=self.items[i]
+        if item~=self.pressed then
+            item.id,item.action,item.drag=nil,nil,nil
+            self.pool[#self.pool+1]=item
+        end
+        self.items[i]=nil
+    end
+end
+
+function Context:finish()
+    if not self.textSeen then self.text=nil end
+    self.blurTarget=nil
+    -- 隐藏或已销毁的控件不得在再次出现时触发旧操作。
+    for i=#self.queue,1,-1 do self.queue[i]=nil end
 end
 
 function Context:add(id,x,y,w,h,layer,action,drag)
-    local item = {id=id,x=x,y=y,w=w,h=h,layer=layer or self.layer.panel,action=action,drag=drag}
+    local item=table.remove(self.pool) or {}
+    item.id,item.x,item.y,item.w,item.h=id,x,y,w,h
+    item.layer,item.action,item.drag=layer or self.layer.panel,action,drag
     self.items[#self.items+1]=item
     return item
 end

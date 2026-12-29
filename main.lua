@@ -205,6 +205,7 @@ function love.update(dt)
     controls:begin(room.__type)
     if controls.popup then controls.popup.seen=false end
     room("update", dt)
+    controls:finish()
     if controls.popup and (not controls.popup.seen or room.__type~=controls.scope) then controls:close() end
 end
 

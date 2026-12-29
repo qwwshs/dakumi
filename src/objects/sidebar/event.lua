@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local selectBox = require 'src.ui.select'
 local TimeOffsetField = require('src.objects.timeOffsetField')
 local AudioService = require('src.services.audioService')
@@ -82,12 +83,12 @@ end
 function Gevent:transTypeIsBezier()
     Nui:label(i18n:get("trans"))
     ui:edit('field',self.transv)
-    local changed = Nui:slider(1,self.bezier_index,#self.bezier,1)
+    local changed = widgets.slider(1,self.bezier_index,#self.bezier,1)
     if changed then
         transIndex.bezier = self.bezier_index.value
     end
 
-    if Nui:button(i18n:get("endow")) then
+    if widgets.button(i18n:get("endow")) then
         self.transv.value = table.concat(self.bezier[self.bezier_index.value],',')
     end
 
@@ -137,7 +138,7 @@ function Gevent:transTypeIsBezier()
 end
 
 function Gevent:transTypeIsEasings()
-    Nui:slider(1,self.easings_index,#easings,1)
+    widgets.slider(1,self.easings_index,#easings,1)
     self.transv.value = tostring(self.easings_index.value)
     transIndex.easings = self.easings_index.value
 
@@ -182,13 +183,13 @@ function Gevent:Nui()
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
     Nui:label(i18n:get("from"))
     ui:edit('field',self.fromv)
-    if Nui:button(i18n:get("same_as_below")) then --同下
+    if widgets.button(i18n:get("same_as_below")) then --同下
         self.fromv.value = self.tov.value
     end
 
     Nui:label(i18n:get("to"))
     ui:edit('field',self.tov)
-    if Nui:button(i18n:get("ditto")) then --同上
+    if widgets.button(i18n:get("ditto")) then --同上
         self.tov.value = self.fromv.value
     end
 
@@ -203,8 +204,8 @@ function Gevent:Nui()
         end
         Nui:label(i18n:get('event_group.name'))
         ui:edit('field', self.groupNameV)
-        Nui:checkbox(i18n:get('event_group.flip_h'), self.flipH)
-        Nui:checkbox(i18n:get('event_group.flip_v'), self.flipV)
+        widgets.checkbox(i18n:get('event_group.flip_h'), self.flipH)
+        widgets.checkbox(i18n:get('event_group.flip_v'), self.flipV)
         return
     end
     

@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 -- 两行工具栏。时间与谱面信息由服务即时提供，自绘按钮由场景输入路由命中，输入框由 Nuklear 处理。
 local Audio = require 'src.services.audioService'
 local Chart = require 'src.services.chartService'
@@ -63,14 +64,14 @@ local function field(index, obj, key, value, step, minimum)
         if key == 'speed' then obj:to(number) else obj:to(key, number) end
     end
     Nui:layoutSpacePush(x, ly.fieldY, ly.stepW, ly.fieldH)
-    if Nui:button('-') then adjust(-step) end
+    if widgets.button('-') then adjust(-step) end
     Nui:layoutSpacePush(x + ly.stepW + 1, ly.fieldY, ly.valueW, ly.fieldH)
     local state = ui:edit('field', value)
     local scrolling = draw.inside(x+ly.stepW+1,ly.y+ly.fieldY,ly.valueW,ly.fieldH)
         or (state == 'active' and iskeyboard.ctrl)
     if scrolling then mouse.cursor = 'sizens' end
     Nui:layoutSpacePush(x + ly.stepW + ly.valueW + 2, ly.fieldY, ly.stepW, ly.fieldH)
-    if Nui:button('+') then adjust(step) end
+    if widgets.button('+') then adjust(step) end
     return scrolling
 end
 
@@ -96,7 +97,7 @@ local menuWidth, popupWidth, itemHeight = 78, 286, 34
 -- 点击和高亮使用相同的游戏坐标和弹窗遮挡规则。
 local function actionAt(tool, x, y)
     if y < ly.y + ly.buttonY or y >= ly.y + ly.buttonY + ly.buttonH then return end
-    if tool.menuOpen or palette.filterOpen or tool:getObject('noteOptions').open then return end
+    if controls.popup or tool.menuOpen then return end
     for _, action in ipairs(ly.actions) do
         if x >= action[2] and x < action[2] + action[3] then return action end
     end
@@ -204,15 +205,18 @@ local function menuBar(tool)
     else sidebar:to(chosen) end
 end
 
+local callbacks={}
 function toolbar.update(tool)
     Nui:stylePush(transparent)
     local opened = Nui:windowBegin('editTool', ly.x, 0, ly.w, ly.y+ly.h)
     if opened then
+        widgets.begin('toolbar',{x=ly.x,y=0,w=ly.w,h=ly.y+ly.h},controls.layer.toolbar)
         menuBar(tool)
-        if not tool.menuOpen and not palette.filterOpen and not tool:getObject('noteOptions').open then
+        if not tool.menuOpen then
             for _, action in ipairs(ly.actions) do
                 local id,x,w=unpack(action)
-                controls:add(id,x,ly.y+ly.buttonY,w,ly.buttonH,controls.layer.toolbar,function() actions[id](tool) end)
+                callbacks[id]=callbacks[id] or function() actions[id](tool) end
+                controls:add(id,x,ly.y+ly.buttonY,w,ly.buttonH,controls.layer.toolbar,callbacks[id])
             end
         end
         if actionAt(tool, mouse.x, mouse.y) then mouse.cursor = 'hand' end
@@ -224,6 +228,7 @@ function toolbar.update(tool)
         Nui:layoutSpacePush(ly.effectX, ly.fieldY, ly.effectW, ly.fieldH)
         tool:getObject('effectMode'):Nui()
         Nui:layoutSpaceEnd()
+        widgets.finish()
     end
     Nui:windowEnd()
     Nui:stylePop()

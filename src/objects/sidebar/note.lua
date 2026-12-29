@@ -1,3 +1,4 @@
+local widgets = require 'src.ui.widgets'
 local TimeOffsetField = require('src.objects.timeOffsetField')
 --note界面
 local ChartService = require("src.services.chartService")
@@ -33,20 +34,20 @@ end
 function Gnote:Nui()
     self.timeOffsetV:draw(self.layout.uiH)
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:checkbox(i18n:get("note fake"), self.fakev)
+    widgets.checkbox(i18n:get("note fake"), self.fakev)
     if self.fakev.value then
         Nui:label(i18n:get("false"))
     else
         Nui:label(i18n:get("true"))
     end
     if ChartService:getNote(sidebar.incoming[1]):isHold() then
-        Nui:checkbox(i18n:get("note head"), self.noteHeadv)
+        widgets.checkbox(i18n:get("note head"), self.noteHeadv)
         if self.noteHeadv.value then
             Nui:label(i18n:get("apply"))
         else
             Nui:label(i18n:get("not apply"))
         end
-        Nui:checkbox(i18n:get("wipe head"), self.wipeHeadv)
+        widgets.checkbox(i18n:get("wipe head"), self.wipeHeadv)
         if self.wipeHeadv.value then
             Nui:label(i18n:get("apply"))
         else
