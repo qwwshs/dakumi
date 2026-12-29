@@ -6,7 +6,7 @@ local AudioService = require('src.services.audioService')
 local safeInput = require("src.utils.safeInput")
 --event界面
 local ChartService = require("src.services.chartService")
-local editState = require("src.utils.editState") -- 插件拖拽状态（核心持有）
+local editState = require("src.utils.editState") -- 直观编辑拖拽状态
 local Gevent = group:new('event')
 Gevent.type = "event"
 Gevent.layout = require 'config.layouts.sidebar'.event
@@ -280,16 +280,14 @@ function Gevent:applyFields() --更新信息
     end
 
     if v:getTransType() == 'bezier' then
-        local td = v:getTransData()
-        for i = 1, #td do
-            td[i] = nil
-        end
+        local td = {}
         for i in string.gmatch(self.transv.value, "[^,]+") do
             local value = tonumber(i) or 0
             table.insert(td, value)
         end
+        if not table.eq(td, v:getTransData()) then v:setTransData(td) end
     elseif v:getTransType() == 'easings' then
-        value = tonumber(self.transv.value) or 1
+        local value = tonumber(self.transv.value) or 1
         v:setEasings(value)
     end
 end

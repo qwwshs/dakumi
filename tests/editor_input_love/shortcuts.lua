@@ -153,7 +153,11 @@ return function(step, point, tapKey)
         release(1)
     elseif step == 80 or step == 88 then
         assert(editTool.menuOpen == 2)
-        press(point,130,117,1)
+        local menu=assert(require('src.ui.controls').popup)
+        assert(menu.switchValue(3)==(step==88) and menu.switchValue(1)==nil)
+        local label,key=menu.label(3)
+        assert(label==i18n:get('keybind.action.directEventEditing') and key~='')
+        press(point,step==80 and 101 or 145,117,1)
     elseif step == 83 then
         assert(directEventEditing.open and not editTool.menuOpen, '编辑菜单未开启直观编辑')
     elseif step == 91 then
@@ -258,7 +262,7 @@ return function(step, point, tapKey)
             release(1)
         end
         local function tool(i)
-            click(454+(i-1)*96,16)
+            click(({448,532,616,685,739,793,847,914,994})[i],16)
         end
         local function place(b,offset)
             click(laneX+(offset or 0),Coord:toY(b))
@@ -279,27 +283,46 @@ return function(step, point, tapKey)
         tool(4)
         assert(fNote.hold_type==0)
         local events = Chart:getEventCount()
-        place(1,120)
-        place(2,120)
-        assert(Chart:getEventCount()==events+1,'事件工具失败')
-        tool(5)
-        place(1.5,120)
+        for i,kind in ipairs({'x','w','lpos','rpos'}) do
+            tool(i+3)
+            assert(palette.active==kind)
+            place(1,120)
+            place(2,120)
+            assert(Chart:getEventCount()==events+1 and Chart:getTrackEventCount(1,kind)>0,kind)
+            tool(8)
+            place(1.5,i*60)
+            assert(Chart:getEventCount()==events,'删除事件失败 '..kind)
+        end
+        local oldFence = track.fence
+        track.fence = 4
+        tool(4)
+        local left = fTrack:get_track_offset()
+        click(left+26*settings.track_w_scale,Coord:toY(1))
+        local from = fTrack:track_get_near_fence_x()
+        assert(fEvent.hold_type==1 and fEvent.local_event:getFrom()==from and fEvent.local_event:getTo()==from)
+        local placed = fEvent.local_event
+        click(left+74*settings.track_w_scale,Coord:toY(2))
+        assert(Chart:getEventCount()==events+1)
+        assert(placed:getFrom()==from and placed:getTo()==fTrack:track_get_near_fence_x() and placed:getTo()~=from)
+        track.fence = oldFence
+        tool(8)
+        place(1.5,60)
         place(2)
-        assert(Chart:getEventCount()==events and not fNote:click(Coord:toY(2),1),'删除工具失败')
-        tool(6)
+        assert(not fNote:click(Coord:toY(2),1),'删除工具失败')
+        tool(9)
         assert(palette.active=='select')
         press(point,laneX,Coord:toY(0.75),1)
         point(laneX,Coord:toY(1.75))
         release(1)
         assert(#clipboard.tab.note==2,'切回框选失败')
-        print('PASS: 顶部六种鼠标工具、两段放置和切换取消')
+        print('PASS: 顶部九种鼠标工具、两段放置和切换取消')
     elseif step == 160 then
         press(point,1178,16,1)
     elseif step == 161 or step == 164 or step == 168 or step == 175 or step == 178 then
         release(1)
     elseif step == 163 then
         assert(require('src.objects.editTool.palette').filterOpen)
-        press(point,1030,82,1)
+        press(point,1080,82,1)
     elseif step == 167 then
         assert(not clipboard.boxTypes.note and clipboard.boxTypes.hold and #clipboard.tab.note==2)
         press(point,1178,16,1)
@@ -314,7 +337,7 @@ return function(step, point, tapKey)
     elseif step == 174 then
         press(point,1178,16,1)
     elseif step == 177 then
-        press(point,1030,51,1)
+        press(point,1080,51,1)
     elseif step == 180 then
         assert(clipboard.boxTypes.note and clipboard.boxTypes.hold,'全选类型失败')
         press(point,1178,16,1)
@@ -332,6 +355,48 @@ return function(step, point, tapKey)
             and clipboard.tab.note_tabidx[2]==1,'跨标签筛选的轨道映射错误')
         clipboard.boxTypes.note = true
         print('PASS: 框选类型、保留选区、右键单选、恢复全部及跨标签框选')
+        tabs:closeTab(2)
+        sidebar:to('nil')
+        clipboard:clearSelection()
+        Chart:setChart({bpm_list={{bpm=120,beat={0,0,1}}}})
+        Chart:load()
+        Audio:seek(0,{pause=true})
+        track:to('track',1)
+        denom:to('scale',1)
+        -- 同拍、同值的事件内容相等，侧栏必须选中刚放置的那一条。
+        for i=1,4 do
+            fEvent:place('x',Coord:toY(1),1,25)
+            local added = fEvent.local_event
+            fEvent:place('x',Coord:toY(3),1,75)
+            assert(rawequal(Chart:getEvent(sidebar.incoming[1]),added))
+            assert(rawequal(Chart:getTrackEvent(1,'x',i),added))
+        end
+        local page = sidebar:getGroup('event')
+        page.fromv.value, page.tov.value = '23','78'
+        page.transType.value, page.easings_index.value = 2,2
+    elseif step == 186 then
+        local selected = Chart:getEvent(4)
+        assert(selected:getFrom()==23 and selected:getTo()==78 and selected:getEasings()==2)
+        assert(Chart:getEvent(1):getFrom()==25 and Chart:getEvent(1):getTo()==75)
+        assert(fEvent:get(1,2,true)==23+55*easings[2](0.5))
+        local saved = dkjson.decode(Chart:encodeJson()).event[4]
+        assert(saved.from==23 and saved.to==78 and saved.trans.easings==2)
+        sidebar:to('nil')
+        assert(fEvent:click('x',Coord:toY(2),1)==4)
+        assert(sidebar:getGroup('event').fromv.value=='23')
+        local page = sidebar:getGroup('event')
+        page.transType.value, page.transv.value = 1,'0,0.5,1,1'
+    elseif step == 187 then
+        local selected = Chart:getEvent(4)
+        assert(selected:getTransType()=='bezier' and selected:getTransData()[2]==0.5)
+        sidebar:to('nil')
+        assert(redo:undo() and Chart:getEvent(4):getTransType()=='easings')
+        assert(redo:redoOne() and Chart:getEvent(4):getTransData()[2]==0.5)
+        fEvent:place('x',Coord:toY(3),1,78)
+        fEvent:place('x',Coord:toY(4),1,55)
+        assert(fEvent:click('x',Coord:toY(3.05),1)==5,'相邻端点容差抢走了当前事件')
+        assert(fEvent:click('x',Coord:toY(2.95),1)==4)
+        print('PASS: 重叠事件的侧栏编辑、曲线、轨道取值、序列化及相邻端点选择')
         return true
     end
 end

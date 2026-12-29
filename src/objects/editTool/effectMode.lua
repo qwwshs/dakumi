@@ -23,6 +23,10 @@ function mode:toggle()
     if entering and Chart:isEditingEventGroup() then
         if not sidebar:getGroup('event groups'):exitGroup(true) then return end
     end
+    local palette = require 'src.objects.editTool.palette'
+    if palette.active == 'placeEvent' or table.find(event_property_type, palette.active) then
+        palette:choose('select')
+    end
     sidebar:to('nil') -- 先提交当前属性页，之后才切换数据源。
     fEvent:cleanUp(); fNote:holdCleanUp()
     clipboard.mouse_start_pos.down=false

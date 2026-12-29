@@ -6,11 +6,32 @@ local input = require 'src.utils.input'
 local state = require 'src.utils.editState'
 local chart = require 'src.services.chartService'
 local palette = {active='select'}
-local items = {
-    {'placeNote','Note','note'}, {'placeWipe','Wipe','wipe'}, {'placeHold','Hold','hold'},
-    {'placeEvent','Event'}, {'delete'}, {'select'},
-}
-local left, width, height = 406, 96, require('config.layouts.editTool').y
+local left, height = 406, require('config.layouts.editTool').y
+local filterX = 1040
+local function tools(effects)
+    local list = {
+        {'placeNote','Note','note'}, {'placeWipe','Wipe','wipe'}, {'placeHold','Hold','hold'},
+    }
+    if effects then
+        list[#list+1] = {'placeEvent','Event'}
+    else
+        for _, kind in ipairs(event_property_type) do
+            list[#list+1] = {kind,kind:upper(),event=true}
+        end
+    end
+    list[#list+1] = {'delete'}
+    list[#list+1] = {'select'}
+    local x = left
+    for _, item in ipairs(list) do
+        item.x, item.width = x, effects and 96 or item.event and 54 or item[3] and 84 or 80
+        x = x + item.width
+    end
+    return list
+end
+local normalTools, effectTools = tools(false), tools(true)
+local function toolsInView()
+    return chart:isEditingEffect() and effectTools or normalTools
+end
 local c = draw.colors
 
 function palette:choose(action)
@@ -24,16 +45,28 @@ end
 
 function palette:press(x,y)
     if y < 0 or y >= height then return false end
-    local item = items[math.floor((x-left)/width)+1]
-    if not item then return false end
-    self:choose(item[1])
-    return true
+    for _, item in ipairs(toolsInView()) do
+        if x >= item.x and x < item.x + item.width then
+            self:choose(item[1])
+            return true
+        end
+    end
+    return false
 end
 
 function palette:use(x,y)
     if self.active == 'select' or not play:mouseInPlay() or y > settings.judge_line_y
         or play.pan or tabs:isRenaming() then return false end
     local index, lane = tabs:getLane(x,y)
+    if table.find(event_property_type, self.active) then
+        local single = tabs:isSingle()
+        if not lane and not (single and play:mouseInDemo() and not state.demoCaptured) then return false end
+        if lane == 'note' or chart:isEditingEffect() then return true end
+        if not single and not tabs.list[index].edit[self.active] then return true end
+        local value = not lane and math.roundToPrecision(fTrack:track_get_near_fence_x(), 1000) or nil
+        fEvent:place(self.active, y, single and track.track or tabs:getTabTrack(tabs.list[index]), value)
+        return true
+    end
     if not lane and tabs:isSingle() and play:mouseInDemo() and not state.demoCaptured then
         lane = 'note'
     end
@@ -82,8 +115,8 @@ end
 function palette:draw()
     love.graphics.push('all')
     draw.box(c.edge,left-8,6,1,height-12)
-    for i,item in ipairs(items) do
-        local x = left+(i-1)*width
+    for _,item in ipairs(toolsInView()) do
+        local x, width = item.x, item.width
         local hot = draw.inside(x,0,width,height)
         local active = self.active == item[1]
         local color = active and c.onSelected or c.text
@@ -93,9 +126,15 @@ function palette:draw()
             draw.box(fill,x+1,2,width-3,height-4,(height-4)/2)
         end
         if active and c.style ~= 'material' then draw.box(c.accent,x+2,height-3,width-5,3) end
-        picture(item,x+9,height/2,color)
-        local label = item[2] or i18n:get(item[1]=='select' and 'box tool' or 'keybind.action.delete')
-        draw.text(label,x+40,height/2,color,FONT.normal,width-42)
+        if item.event then
+            local tint = play.colors.eventInDemo[item[1]]
+            draw.box(tint,x+5,height/2-7,3,14,1)
+            draw.text(item[2],x+9,height/2,color,FONT.normal,width-10,'center')
+        else
+            picture(item,x+5,height/2,color)
+            local label = item[2] or i18n:get(item[1]=='select' and 'box tool' or 'keybind.action.delete')
+            draw.text(label,x+34,height/2,color,FONT.normal,width-35)
+        end
     end
     love.graphics.pop()
 end
@@ -112,8 +151,7 @@ function palette:filterMenu()
     local count = #selected
     local title = count == #types and i18n:get('box all') or count == 0 and i18n:get('box none')
         or count <= 2 and table.concat(selected,' + ') or i18n:get('box types')..'  '..count..' / '..#types
-    local x = left + width * #items + 6
-    local w = 212
+    local x, w = filterX, 1200-filterX
     local options={i18n:get('box all')}
     for _,kind in ipairs(types) do options[#options+1]=labels[kind] or i18n:get('event groups') end
     S.at(x,2,w,height-4)

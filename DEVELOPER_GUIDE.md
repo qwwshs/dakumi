@@ -260,4 +260,6 @@ Note（note/wipe/hold）、Event（含 event_group 实例）支持可选正数�
 
 函数体在只读环境中运行，仅提供数学方法和少量基础函数。用户函数关闭 JIT 后，通过调试计数钩子限制指令并检查新增内存，退出时还原原钩子和字符串元表。脚本按名称与内容缓存，出错后停止执行；编辑脚本内容后重新编译。原生 `bezier` / `easings` 和编辑器其他模块继续使用原有 JIT。
 
+直观编辑由 `src/rooms/play.lua` 直接挂载 `src/objects/play/directEventEditing.lua`，使用编辑器的 overlay 菜单。单页绘制通过 `trackPath.lua` 采样可见节拍的最终轨道位置。回归见 `tests/track_path.lua`。
+
 普通事件、组内事件与 effect 通过同一执行器插值；effect 积分缓存监听谱面变化，因此修改脚本也会重建位置计算。回归见 `tests/custom_trans.lua`、`tests/direct_event_editing.lua` 和 `tests/editor_input_love`。用户用法见[自定义过渡](readme/custom_trans.md)。

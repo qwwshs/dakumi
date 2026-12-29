@@ -140,6 +140,7 @@ PATH = {plugins = 'plugins/', base = '/app'}
 local external = {
     ['a.lua'] = "return {name='a', target='edit/play', layer=5, update=function() end}",
     ['pack/init.lua'] = "return {name='pack', target='edit/play/nested'}",
+    ['directEventEditing.lua'] = "error('legacy direct editing must not run')",
     ['bad.lua'] = "error('entry failure')",
     ['invalid.lua'] = 'return 42',
     ['disabled.lua'] = "return {name='disabled', enabled=false}",
@@ -150,7 +151,7 @@ local bundled = {['a.lua'] = "error('external must override')",
     ['z.lua'] = "return {name='z', target='menu'}"}
 nativefs = {
     read = function(path) return external[path:match('^/app/plugins/(.*)$')] end,
-    getDirectoryItems = function() return {'a.lua', 'pack', 'bad.lua', 'invalid.lua', 'disabled.lua', 'syntax.lua', 'metadata.lua', '_helper.lua'} end,
+    getDirectoryItems = function() return {'a.lua', 'pack', 'directEventEditing.lua', 'bad.lua', 'invalid.lua', 'disabled.lua', 'syntax.lua', 'metadata.lua', '_helper.lua'} end,
 }
 love = {filesystem = {
     getSource = function() return '/app/game.love' end,

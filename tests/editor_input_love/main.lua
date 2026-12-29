@@ -226,7 +226,11 @@ function love.update(dt)
         ChartService:add(Event.new({type='x', track=1, beat={10,0,1}, beat2={20,0,1},
             from=40, to=60, trans={type='easings', easings=1, trans={0,0,1,1}}}))
         sidebar:to('event', 1)
-        directEventEditing.open = true
+        assert(play:getObject('directEventEditing') == directEventEditing)
+        assert(not PluginManager:getPlugin('directEventEditing'))
+        point(500, 500)
+        tapKey('capslock')
+        assert(directEventEditing.open, 'CapsLock failed to open built-in direct editing')
         settings.wavfrom, settings.spectrogram = 1, 1
     elseif frame == 10 then
         point(slider.x+10, slider.y+slider.h*0.5)
@@ -248,9 +252,14 @@ function love.update(dt)
     elseif frame == 14 then
         love.mousereleased(mouse.x, mouse.y, 2, false, 1)
     elseif frame == 15 then
-        assert(directEventEditing._menuOpen, 'context menu did not open on right click')
+        assert(require('src.objects.play.shortcuts').open, 'context menu did not open on right click')
     elseif frame == 16 then
-        point(520, 515)
+        local menu = require('src.objects.play.shortcuts')
+        local actions = {}
+        for _, row in ipairs(menu.rows) do actions[row.action] = true end
+        assert(actions.placeNote and actions.undo and actions.dragHead and actions.trackUp)
+        assert(menu.rows[1].action.label == 'switch trans type')
+        point(menu.x+20, menu.y+15)
         love.mousepressed(mouse.x, mouse.y, 1, false, 1)
     elseif frame == 18 then
         love.mousereleased(mouse.x, mouse.y, 1, false, 1)
@@ -259,7 +268,7 @@ function love.update(dt)
             'context menu did not switch to the custom transition')
         assert(math.abs(fEvent:getTrans(event, 0.5) - 0.25) < 0.00001)
     elseif frame == 20 then
-        assert(not directEventEditing._menuOpen, 'context menu remained open after choosing an item')
+        assert(not require('src.objects.play.shortcuts').open, 'context menu remained open after choosing an item')
         point(1050, 500)
         local before = AudioService:getCurrentBeat()
         love.wheelmoved(0, 1)
@@ -286,6 +295,7 @@ function love.update(dt)
     elseif frame == 25 then
         assert(ChartService:getNote(1):getTimeOffset() == 0)
         require('tests.editor_input_love.offset_render')()
+        require('tests.editor_input_love.direct_tracks')(point)
         print('PASS: progress drag, edit wheel, context menu and real Nuklear note/event time-offset fields')
     elseif frame == 26 then
         local mode=require('src.objects.editTool.effectMode')
@@ -481,7 +491,7 @@ function love.update(dt)
         love.mousereleased(mouse.x, mouse.y, 2, false, 1)
         pointTool('library')
     elseif frame == 53 then
-        assert(not directEventEditing._menuOpen, '预览右键打开了编辑器菜单')
+        assert(not require('src.objects.play.shortcuts').open, '预览右键打开了编辑器菜单')
         love.mousepressed(mouse.x, mouse.y, 1, false, 1)
     elseif frame == 54 then
         point(450, 350)

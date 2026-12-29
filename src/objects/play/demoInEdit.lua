@@ -407,8 +407,6 @@ function demoInEdit:drawEditContent(pos, istrack)
     end
 
     --event渲染
-    local event_h = settings.note_height
-    local event_w = self.note_w
     local x_offset = ChartService:getPreferenceField('x_offset')
     local event_scale = ChartService:getPreferenceField('event_scale')
 
@@ -442,7 +440,6 @@ function demoInEdit:drawEditContent(pos, istrack)
         love.graphics.setColor(1, 1, 1)
         local y = CoordinateService:toY(thelocal_event:getBeatValue())
         local y2 = CoordinateService:toY(beat:toNearby(CoordinateService:yToBeat(mouse.y)))
-        local event_h2 = y - y2 - event_h * 2
         local x_pos = trackleft[thelocal_event:getType()]
 
         if math.intersect(y, y2, WINDOW.h + note_h, -note_h) then
@@ -450,9 +447,8 @@ function demoInEdit:drawEditContent(pos, istrack)
                 love.graphics.setColor(play.colors.cyan_fade)
                 love.graphics.rectangle('fill', trackleft.x, y2, interval * 4, y - y2)
             else
-                NoteSkin.draw('hold_head', self.ui_hold, x_pos, y - event_h, event_w, event_h) -- 头
-                NoteSkin.draw('hold_body', self.ui_hold_body, x_pos, y2 + event_h, event_w, event_h2) -- 身
-                NoteSkin.draw('hold_tail', self.ui_hold_tail, x_pos, y2, event_w, event_h) -- 尾
+                EventSkin.event(self, thelocal_event, x_pos, interval, math.max(y,y2), math.min(y,y2),
+                    x_offset, event_scale, true)
             end
         end
     end

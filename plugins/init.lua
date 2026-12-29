@@ -25,7 +25,9 @@ local function loadPlugins(manager)
     local names = {}
     local function collect(items)
         for _, name in ipairs(items) do
-            if name ~= 'init.lua' and name:sub(1, 1) ~= '_' then names[name] = true end
+            -- 直观编辑已由 play 挂载，跳过旧安装目录残留的入口，避免重复分发。
+            if name ~= 'init.lua' and name ~= 'directEventEditing.lua' and name ~= 'directEventEditing'
+                and name:sub(1, 1) ~= '_' then names[name] = true end
         end
     end
     collect(love.filesystem.getDirectoryItems(virtual))

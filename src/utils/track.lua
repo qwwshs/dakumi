@@ -67,8 +67,7 @@ end
 function fTrack:to_chart_track(x)
     local x_offset = ChartService:getPreferenceField('x_offset')
     local event_scale = ChartService:getPreferenceField('event_scale')
-            local track_start_x = fTrack:to_play_track(-x_offset, 0)  
-        return (x - track_start_x) / settings.track_w_scale / 100 * event_scale  
+    return (x - self:get_track_offset()) / (settings.track_w_scale * 100) * event_scale - x_offset
 end
 --- 获取谱面中最大的轨道编号
 -- @treturn number 最大轨道编号
@@ -82,37 +81,21 @@ function fTrack:track_get_max_track()
     end
     return max_track
 end
---- 获取鼠标附近最近的栅栏位置
--- @treturn number 栅栏编号（从1开始）
-function fTrack:track_get_near_fence()  
-    local min = 1  
-    local x_offset = ChartService:getPreferenceField('x_offset')
-    local event_scale = ChartService:getPreferenceField('event_scale')
-    local track_start_x = fTrack:to_play_track(-x_offset, 0)  
-    local track_end_x = fTrack:to_play_track(-x_offset + event_scale, 0)  
-    local track_width = track_end_x - track_start_x  
-      
-    for i = 1, track.fence do  
-        if math.abs((track_width / track.fence * min) - (mouse.x - track_start_x)) >   
-           math.abs((track_width / track.fence * i) - (mouse.x - track_start_x)) then  
-            min = i  
-        end  
-    end  
-    return min  
-end  
---- 获取鼠标附近最近的栅栏对应的谱面 x 坐标
--- @treturn number 谱面 x 坐标
-function fTrack:track_get_near_fence_x()  
-    local pos = 0  
-    local x_offset = ChartService:getPreferenceField('x_offset')
-    local event_scale = ChartService:getPreferenceField('event_scale')
-    if track.fence == 0 then  
-        return self:to_chart_track(mouse.x)
-    else  
-        pos = (event_scale / track.fence * fTrack:track_get_near_fence()) - x_offset  
-    end  
-    return pos  
+--- 从游玩区最左端的第 0 格到最右端的第 fence 格，正中间优先靠左。
+function fTrack:track_get_near_fence()
+    local count = track.fence
+    if count <= 0 then return 0 end
+    local position = (mouse.x - self:get_track_offset()) / (100 * settings.track_w_scale) * count
+    return math.max(0, math.min(count, math.ceil(position - 0.5)))
 end
+
+--- 获取吸附后的谱面坐标，关闭栅栏时返回鼠标的实际坐标。
+function fTrack:track_get_near_fence_x()
+    if track.fence <= 0 then return self:to_chart_track(mouse.x) end
+    local scale = ChartService:getPreferenceField('event_scale')
+    return self:track_get_near_fence() / track.fence * scale - ChartService:getPreferenceField('x_offset')
+end
+
 --- 获取谱面中所有使用的轨道编号
 -- @treturn table 轨道编号数组（已排序）
 function fTrack:track_get_all_track()

@@ -241,9 +241,11 @@ return {
     ["Whether to offset the previously written event value"] = '是否将之前写的event数值进行偏移',
 
     -- direct event editing
+    ['direct event editing open'] = '已开启直观编辑',
+    ['direct event editing close'] = '已关闭直观编辑',
     ['add control point'] = '增加控制点',
     ['delete control point'] = '删除控制点',
-    ['switch trans type'] = '切换trans类型',
+    ['switch trans type'] = '切换过渡类型',
     ['switch the curve to the next type'] = '切换为下一过渡曲线',
     ['switch the curve back to the previous type'] = '切换为上一过渡曲线',
 

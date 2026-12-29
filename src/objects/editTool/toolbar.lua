@@ -163,11 +163,12 @@ local function menuBar(tool)
             label=function(i)
                 local id=items[i]
                 local label=id=='GitHub' and id or i18n:get((commands[id] or targeted[id]) and 'keybind.action.'..id or id)
-                if id=='fastScroll' then return (editState.fastScroll and '[x]  ' or '[ ]  ')..label end
-                if id=='directEventEditing' then
-                    return (editState.demoCaptured and '[x]  ' or '[ ]  ')..label,draw.key(id)
-                end
+                if id=='directEventEditing' then return label,draw.key(id) end
                 return label
+            end,
+            switchValue=function(i)
+                if items[i]=='directEventEditing' then return editState.demoCaptured end
+                if items[i]=='fastScroll' then return editState.fastScroll end
             end,
             disabled=function(i)
                 local id=items[i]

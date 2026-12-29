@@ -196,7 +196,7 @@ return tool
 
 也可以直接返回 `{name=..., target=..., layer=..., object=tool}`。提供 `object` 时，场景方法调用 `tool:method(...)`；描述表的 `init/destroy/hooks` 仍使用 `function(ctx, ...)`。两种方法不要混写。
 
-内置插件使用 `export` 保留 `redo/ctrl/directEventEditing` 的旧全局引用；普通插件通常不需要导出全局变量。管理器通过代理挂载对象，`target:getObject(name)` 得到的是代理；原对象可通过 `PluginManager:getPlugin(name).object` 获取。
+内置插件使用 `export` 保留 `redo/ctrl` 的旧全局引用；普通插件通常不需要导出全局变量。管理器通过代理挂载对象，`target:getObject(name)` 得到的是代理；原对象可通过 `PluginManager:getPlugin(name).object` 获取。
 
 ## 7. 数据钩子与谱面操作
 
@@ -271,7 +271,9 @@ PluginManager:unregister('my_tool')         -- 移除挂载、钩子并调用 de
 
 ### 内置插件 UI 上下文
 
-`directEventEditing`、`equalizer`、`takana` 和 `operationHistory` 均通过初始化收到的 `ctx.ui` 绘制，并通过 `ctx.i18n` 取得界面文字。对象式插件在 `.plugin.init(ctx)` 保存上下文，卸载时释放引用；声明 `function panel:Nui()` 仍是容器生命周期方法名，不代表读取全局 UI。辅助计算与其他历史业务依赖按现有接口使用。
+直观编辑已内置于 `edit/play` 的第 130 层，加载器会跳过旧版同名插件入口。
+
+`equalizer`、`takana` 和 `operationHistory` 均通过初始化收到的 `ctx.ui` 绘制，并通过 `ctx.i18n` 取得界面文字。对象式插件在 `.plugin.init(ctx)` 保存上下文，卸载时释放引用；声明 `function panel:Nui()` 仍是容器生命周期方法名，不代表读取全局 UI。辅助计算与其他历史业务依赖按现有接口使用。
 
 ## 导入类插件
 

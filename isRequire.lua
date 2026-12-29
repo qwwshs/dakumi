@@ -59,7 +59,7 @@ require("src.utils.log")     -- 日志系统
 require("src.utils.string")  -- 字符串工具函数
 require("src.utils.table")   -- 表工具函数（eq, copy, find, fill）
 clipboard = require("src.utils.clipboard")  -- 选区/剪贴板数据与纯变换（ctrl 插件承担交互；依赖 table.copy，必须在 table 之后）
-editState = require("src.utils.editState")  -- 编辑器交互状态（插件写、核心读）
+editState = require("src.utils.editState")  -- 编辑器与扩展共享的交互状态
 require("src.utils.save")    -- 谱面保存功能
 
 -- ============================================================

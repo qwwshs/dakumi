@@ -1,4 +1,5 @@
--- 普通右键菜单。单选和直观编辑先处理右键，菜单只接收剩余的谱面空白区。
+-- 共用右键菜单。直观编辑按当前事件补充曲线操作。
+local direct = require 'src.objects.play.directEventEditing'
 local input = require 'src.utils.input'
 local clipboard = require 'src.utils.clipboard'
 local Chart = require 'src.services.chartService'
@@ -11,6 +12,8 @@ local width, padding, gap = 302, 7, 9
 
 local function groupsAt(x, y)
     local groups = {}
+    local curves = direct:menuItems(x, y)
+    if curves then groups[1] = curves end
     local index, lane = tabs:getLane(x, y)
     local single = tabs:isSingle()
     local enabled = lane and (single or tabs.list[index].edit[lane])
@@ -73,6 +76,7 @@ function shortcuts:show(x, y)
         id=self, fixed={x=self.x,y=self.y,w=width,h=self.h},items=self.rows,row=self.rowHeight,
         label=function(i)
             local action=self.rows[i].action
+            if type(action)=='table' then return i18n:get(action.label) end
             return i18n:get(action=='clearSelection' and action or 'keybind.action.'..action),draw.key(action)
         end,
         choose=function(i)
@@ -97,7 +101,7 @@ function shortcuts:inputBeforeUI(method, key, _, button)
             -- 窗口悬停时 Nuklear 会消费按键，按 UI 的原生键盘状态匹配当前菜单。
             local keys = input:getUIKeyboard()
             for _, row in ipairs(self.rows) do
-                if row.action ~= 'clearSelection' and input:matches(row.action, keys) then
+                if type(row.action)=='string' and row.action ~= 'clearSelection' and input:matches(row.action, keys) then
                     self:perform(row.action)
                     break
                 end
@@ -116,6 +120,7 @@ end
 -- 既有放置、粘贴等命令读取鼠标位置。只在执行命令时还原右键时的列与节拍。
 function shortcuts:perform(action)
     self:close()
+    if type(action)=='table' then return action.run() end
     if action == 'clearSelection' then
         clipboard:clearSelection()
         if sidebar.displayed_content == 'events' then sidebar:to('nil') end

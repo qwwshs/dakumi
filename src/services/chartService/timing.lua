@@ -55,22 +55,28 @@ return function(ChartService, state, internal, dependencies)
 
     -- 发出旧索引到新索引的映射，不持有界面或选择状态。
     internal.sortWithIndexMap = function(list, kind)
-        local before = {}
-        for i, entity in ipairs(list) do before[i] = entity end
-        table.sort(list, function(a, b) return a:getBeatValue() < b:getBeatValue() end)
-        local indices, mapping = {}, {}
+        local before, indices, mapping = {}, {}, {}
+        for i, entity in ipairs(list) do before[i], indices[entity] = entity, i end
+        -- 同拍事件保持放置顺序，避免重复排序改变显示和取值的优先级。
+        table.sort(list, function(a, b)
+            local first, second = a:getBeatValue(), b:getBeatValue()
+            if first == second and kind ~= 'note' then return indices[a] < indices[b] end
+            return first < second
+        end)
         for i, entity in ipairs(list) do indices[entity] = i end
         for i, entity in ipairs(before) do mapping[i] = indices[entity] end
         dependencies.eventBus:emit('chart:indices_changed', kind, mapping)
+        return indices
     end
 
     --- 对事件列表排序（按 beat 升序，同步排序 chart 和 extra_chart）
     function ChartService:sortEvents()
-        internal.sortWithIndexMap(state.chart.event, 'event')
+        local indices = internal.sortWithIndexMap(state.chart.event, 'event')
+        local function byChartOrder(a, b) return indices[a] < indices[b] end
         for _, trackData in pairs(state.extra_chart.track) do
             for _, eventType in ipairs(event_type) do
                 if trackData[eventType] then
-                    table.sort(trackData[eventType], function(a, b) return a:getBeatValue() < b:getBeatValue() end)
+                    table.sort(trackData[eventType], byChartOrder)
                 end
             end
         end
