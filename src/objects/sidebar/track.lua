@@ -46,19 +46,7 @@ end
 function Gtrack:drawCombobox(id, state, items)
     local x, y, w, h = Nui:widgetBounds()
     self.comboHeaders[id] = {x = x, y = y, w = w, h = h}
-    if Nui:comboboxBegin(items[state.value] or items[1]) then
-        local px, py, pw, ph = Nui:windowGetBounds()
-        self.comboPopup = {x = px, y = py, w = pw, h = ph}
-        Nui:layoutRow('dynamic', h, 1)
-        for index, label in ipairs(items) do
-            if Nui:comboboxItem(label) then
-                state.value = index
-                Nui:comboboxClose()
-                break
-            end
-        end
-        Nui:comboboxEnd()
-    end
+    require('src.ui.select').value(state,items)
 end
 
 -- 空白端点表示不限；数字填写错误时不显示匹配结果。

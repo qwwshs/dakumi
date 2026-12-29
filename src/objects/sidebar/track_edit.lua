@@ -1,3 +1,4 @@
+local selectBox = require 'src.ui.select'
 --编辑track属性
 local ChartService = require("src.services.chartService")
 local GtrackEdit = group:new('track edit')
@@ -87,7 +88,7 @@ function GtrackEdit:Nui()
     
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
     Nui:label(i18n:get('boundary_type'))
-    Nui:combobox(self.boundary_type, self.boundary_type.items)
+    selectBox.value(self.boundary_type, self.boundary_type.items)
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
         Nui:layoutRow('dynamic', self.layout.uiH, 4)
@@ -100,7 +101,7 @@ function GtrackEdit:Nui()
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
         Nui:label(i18n:get('reference'))
-        Nui:combobox(self.left_reference, self.left_reference.items)
+        selectBox.value(self.left_reference, self.left_reference.items)
     end
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
@@ -113,7 +114,7 @@ function GtrackEdit:Nui()
 
     if self.boundary_type.items[self.boundary_type.value] == 'track' then
         Nui:label(i18n:get('reference'))
-        Nui:combobox(self.right_reference, self.right_reference.items)
+        selectBox.value(self.right_reference, self.right_reference.items)
     end
 
 

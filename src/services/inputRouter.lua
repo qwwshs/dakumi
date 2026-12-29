@@ -48,7 +48,13 @@ function Router:pointer(x, y)
 end
 function Router:dispatch(method, ...)
     local s, args = self.services, {...}
+    local controls = s.controls
     local modal = s.capture and s.capture:isActive()
+    if controls and (controls.scope ~= s.root.__type or (modal and not self.wasModal) or
+        (method=='focus' and args[1]==false)) then
+        controls:begin(s.root.__type)
+        controls:cancel()
+    end
     if modal and not self.wasModal then
         for key in pairs(self.keys) do
             self:setKey(key, false)
@@ -65,7 +71,7 @@ function Router:dispatch(method, ...)
                 local window = s.window
                 local screenX = s.mouse.x * window.scale + (window.nowW-window.w*window.scale)/2
                 local screenY = s.mouse.y * window.scale + (window.nowH-window.h*window.scale)/2
-                if owner ~= 'control' then self:ui('mousereleased', screenX, screenY, button) end
+                if owner ~= 'control' and owner ~= 'widget' and owner ~= 'overlay' then self:ui('mousereleased', screenX, screenY, button) end
                 if owner == 'scene' then self:scene('mousereleased', s.mouse.x, s.mouse.y, button) end
             end
             for key in pairs(s.keyboard) do s.keyboard[key] = false end
@@ -79,6 +85,7 @@ function Router:dispatch(method, ...)
         local key = args[1]
         self.physical[key] = true
         if modal then s.capture:keypressed(key, args[3]); return true end
+        if s.overlay and s.overlay.key(key) then return true end
         if s.uiKeyboard then self:setKey(key, true, s.uiKeyboard) end
         local consumed = self:ui(method, ...)
         local scene = self:activeScene()
@@ -99,9 +106,19 @@ function Router:dispatch(method, ...)
     elseif method == 'mousepressed' then
         local x, y = self:pointer(args[1], args[2])
         local button, scene = args[3], self:activeScene()
+        if not modal and s.overlay and s.overlay.press(x,y,button) then
+            self.buttons[button]='overlay'
+            s.mouse.down=true
+            return true
+        end
         if not modal and scene and scene.inputBeforeUI and scene:inputBeforeUI(method, x, y, button) then
             self.buttons[button] = 'control'
             s.mouse.down = true
+            return true
+        end
+        if not modal and button==1 and controls and controls:press(x,y) then
+            self.buttons[button]='widget'
+            s.mouse.down=true
             return true
         end
         local consumed = self:ui(method, ...)
@@ -114,12 +131,24 @@ function Router:dispatch(method, ...)
         local button, owner = args[3], self.buttons[args[3]]
         self.buttons[button] = nil
         s.mouse.down = next(self.buttons) ~= nil
+        if owner == 'overlay' then
+            if not modal and button==1 then s.overlay.release(x,y) end
+            return true
+        end
+        if owner == 'widget' then
+            if not modal then controls:release(x,y,args[5]) end
+            return true
+        end
         local consumed = owner == 'control' or self:ui(method, ...)
         if owner == 'scene' and not modal then self:scene(method, x, y, button, args[4], args[5]) end
         return consumed or modal
     elseif method == 'mousemoved' then
         local x, y = self:pointer(args[1], args[2])
         local consumed = self:ui(method, ...)
+        if controls and self.buttons[1]=='widget' then
+            if controls.pressed and controls.pressed.drag then controls.pressed.drag(x,y) end
+            return true
+        end
         local dragging = false
         for _, owner in pairs(self.buttons) do if owner == 'scene' then dragging = true end end
         if not modal and (dragging or not consumed) then
@@ -127,7 +156,7 @@ function Router:dispatch(method, ...)
         end
         return consumed or modal
     elseif method == 'wheelmoved' then
-        if modal then return true end
+        if modal or (s.overlay and s.overlay.wheel(args[2])) then return true end
         local consumed = self:ui(method, ...)
         if consumed then
             local scene = self:activeScene()
@@ -135,7 +164,7 @@ function Router:dispatch(method, ...)
         else self:scene(method, ...) end
         return consumed
     elseif method == 'textinput' then
-        if modal then return true end
+        if modal or (controls and controls.popup) then return true end
         if self:ui(method, ...) then return true end
         self:scene(method, ...)
     end

@@ -1,0 +1,22 @@
+local Context=require 'src.ui.context'
+local ctx=Context.new()
+ctx:begin('edit')
+ctx:add('high',10,10,20,20,300)
+ctx:add('low',0,0,30,30,200)
+assert(ctx:press(12,12) and ctx.focused=='high')
+ctx:release(30,30)
+assert(not ctx:take('high'))
+for i=1,2 do ctx:press(12,12); ctx:release(12,12) end
+assert(ctx:take('high') and ctx:take('high') and not ctx:take('high'))
+ctx:press(2,2)
+ctx:begin('demo')
+assert(not ctx:release(2,2) and not ctx.focused)
+local pos
+ctx:add('drag',0,0,20,20,nil,nil,function(x) pos=x end)
+ctx:press(4,4)
+ctx:release(80,4)
+assert(pos==80)
+ctx:press(4,4)
+ctx:cancel()
+assert(not ctx:release(99,4) and pos==4)
+print('PASS: layers, click queue, capture, cancellation and scene isolation')

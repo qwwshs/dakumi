@@ -1,3 +1,4 @@
+local selectBox = require 'src.ui.select'
 local TimeOffsetField = require('src.objects.timeOffsetField')
 local AudioService = require('src.services.audioService')
 local safeInput = require("src.utils.safeInput")
@@ -197,7 +198,7 @@ function Gevent:Nui()
         for _, name in ipairs(names) do choices[#choices + 1] = name end
         Nui:layoutRow('dynamic', self.layout.uiH, 2)
         Nui:label(i18n:get('event_group.reference'))
-        if Nui:combobox(self.groupChoice, choices) then
+        if selectBox.value(self.groupChoice, choices) then
             self.groupNameV.value = names[self.groupChoice.value - 1] or ''
         end
         Nui:label(i18n:get('event_group.name'))
@@ -209,7 +210,7 @@ function Gevent:Nui()
     
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.trans.cols)
     Nui:label(i18n:get("trans_type"))
-    if Nui:combobox(self.transType,{'bezier','easings',i18n:get('custom_trans.title')}) then
+    if selectBox.value(self.transType,{'bezier','easings',i18n:get('custom_trans.title')}) then
         if self.transType.value == 1 then
             self.transv.value = table.concat(Incoming_event:getTransData(), ",")
         elseif self.transType.value == 2 then
@@ -233,7 +234,7 @@ function Gevent:Nui()
             if name==self.customName.value then self.customChoice.value=i+1 end
         end
         Nui:label(i18n:get('custom_trans.name'))
-        if Nui:combobox(self.customChoice,choices) then self.customName.value=names[self.customChoice.value-1] or '' end
+        if selectBox.value(self.customChoice,choices) then self.customName.value=names[self.customChoice.value-1] or '' end
         ui:edit('field',self.customName)
     end
 end

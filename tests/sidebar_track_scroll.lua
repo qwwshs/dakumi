@@ -2,13 +2,15 @@
 require('src.utils.room')
 
 local labels = {}
+FONT={normal={getWidth=function() return 1 end}}
 Nui = {
+    styleSetFont = function() end,
     button = function(_, label) labels[#labels + 1] = label; return false end,
     layoutRow = function() end,
     label = function() end,
     checkbox = function() end,
     widgetBounds = function() return 1400, 100, 150, 30 end,
-    comboboxBegin = function() return false end,
+
 }
 ui = {edit = function() end}
 track = {track = 1}

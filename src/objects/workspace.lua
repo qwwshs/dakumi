@@ -1,5 +1,7 @@
 -- 工作区绘图工具。曲库与全屏预览共用按钮，编辑工具栏沿用 Nuklear。
-local ui = {buttons = {}}
+local button = require 'src.ui.button'
+local pointer = require('src.ui.context').new()
+local ui = {pointer=pointer}
 local input = require 'src.utils.input'
 local Theme = require 'src.services.themeService'
 local c = require 'config.colors.theme'
@@ -88,14 +90,14 @@ function ui.brand(x, y)
 end
 
 function ui.begin()
-    ui.buttons, ui.hint = {}, nil
+    pointer:begin()
+    ui.hint = nil
 end
 
 -- 只登记当前帧的控件。按绘制顺序从上到下命中，松开时仅触发按下的控件。
 function ui.target(x, y, w, h, action, hint, drag)
     if not action and not drag then return false end
-    local item = {x=x, y=y, w=w, h=h, action=action, drag=drag}
-    table.insert(ui.buttons, item)
+    pointer:add(x..':'..y..':'..(hint or ''),x,y,w,h,nil,action,drag)
     if ui.inside(x, y, w, h) and not ui.modal then
         ui.hint = hint
         mouse.cursor = drag and 'sizewe' or 'hand'
@@ -104,70 +106,24 @@ function ui.target(x, y, w, h, action, hint, drag)
     return false
 end
 
-local function hovered()
-    for i = #ui.buttons, 1, -1 do
-        local b = ui.buttons[i]
-        if ui.inside(b.x, b.y, b.w, b.h) then return b end
-    end
-end
-
 function ui.press(button)
-    if ui.modal then return true end
-    if button ~= 1 then return false end
-    ui.pressed = hovered()
-    if ui.pressed and ui.pressed.drag then ui.pressed.drag(mouse.x, mouse.y) end
-    return ui.pressed ~= nil
+    if ui.modal then pointer:cancel(); return true end
+    return button == 1 and pointer:press(mouse.x,mouse.y)
 end
 
 function ui.release(button, presses)
-    if ui.modal then return true end
-    if button ~= 1 or not ui.pressed then return false end
-    local b = ui.pressed
-    ui.pressed = nil
-    if b.drag then b.drag(mouse.x, mouse.y)
-    elseif ui.inside(b.x, b.y, b.w, b.h) then b.action(presses) end
-    return true
+    if ui.modal then pointer:cancel(); return true end
+    return button == 1 and pointer:release(mouse.x,mouse.y,presses)
 end
 
 function ui.button(x, y, w, h, icon, label, action, style, hint)
     local hot = ui.target(x, y, w, h, action, hint)
-    ui.control(x, y, w, h, icon, label, style, hot, hot and ui.pressed and ui.pressed.x == x and ui.pressed.y == y, not action)
+    ui.control(x, y, w, h, icon, label, style, hot, hot and pointer.pressed and pointer.pressed.x == x and pointer.pressed.y == y, not action)
 end
 
 function ui.control(x, y, w, h, icon, label, style, hot, down, disabled)
-    local bg = down and c.controlDown or hot and c.hover or c.control
-    local fg = c.text
-    if disabled then
-        bg, fg = c.subtle, c.dim
-    elseif style == 'primary' then
-        bg = down and c.primaryDown or hot and c.primaryHover or c.primary
-        fg = c.ink
-    elseif style == 'danger' then
-        bg, fg = down and c.dangerDown or hot and c.danger or nil, c.red
-    elseif style == 'ghost' then
-        if not hot and not down then bg = nil end
-        fg = c.accent
-    elseif style == 'selected' then
-        bg = down and c.selectedDown or hot and c.selectedHover or c.selected
-        fg = c.onSelected
-    end
-    if c.style == 'github' and style ~= 'ghost' then
-        if style == 'danger' and not disabled then
-            if hot or down then fg = c.ink else bg = c.control end
-        end
-        local border = hot and c.dim or c.edge
-        if style == 'primary' and not disabled then border = c.primaryHover end
-        ui.box(border,x,y,w,h,6)
-        ui.box(bg,x+1,y+1,w-2,h-2,5)
-    elseif c.style == 'brutalist' and style ~= 'ghost' then
-        local offset = down and 2 or 0
-        if not down and not disabled then ui.box(c.text,x+3,y+3,w-3,h-3) end
-        x,y,w,h = x+offset,y+offset,w-3,h-3
-        ui.box(disabled and c.dim or style == 'danger' and c.red or c.text,x,y,w,h)
-        ui.box(bg or c.control,x+2,y+2,w-4,h-4)
-    elseif bg then
-        ui.box(bg, x, y, w, h, math.min(w, h) / 2)
-    end
+    local fg
+    x,y,w,h,fg = button(ui,x,y,w,h,style,hot,down,disabled)
     local center = x + w / 2
     if icon then
         ui.icon(icon, center - (label and (FONT.body:getWidth(label) + 8) / 2 or 0), y + h / 2, fg, 18)

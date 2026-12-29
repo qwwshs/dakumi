@@ -2,6 +2,7 @@ local ui = require 'src.objects.workspace'
 local Audio = require 'src.services.audioService'
 local list = object:new('select_music')
 local layout = require 'config.layouts.menu'
+local layoutUI = require "src.ui.layout"
 local box = layout.musicSelect
 local c = ui.colors
 local view = require 'src.objects.menu.view'
@@ -10,7 +11,7 @@ list.query, list.matches, list.first = '', {}, 1
 function list:reveal()
     for i, index in ipairs(self.matches) do
         if index == menu.selectMusicPos then
-            self.first = math.max(1, math.min(self.first, i), i-box.rows+1)
+            self.first = layoutUI.visible(self.first,#self.matches,box.rows,i)
             return
         end
     end
@@ -95,7 +96,9 @@ function list:draw()
         ui.button(339,148,32,32,'close',nil,function() self:filter('') end,'ghost')
     end
     if #self.matches == 0 then ui.text(i18n:get('no results'),24,244,c.dim) end
-    for i = self.first, math.min(self.first+box.rows-1,#self.matches) do
+    local last
+    self.first,last=layoutUI.visible(self.first,#self.matches,box.rows)
+    for i = self.first,last do
         local index = self.matches[i]
         local name = menu.chartTab[index]
         local x,y = box.x, box.y+(i-self.first)*box.row
@@ -116,10 +119,8 @@ function list:draw()
         ui.text(name,x+55,y+25,selected and c.onSelected or c.text,FONT.body,box.w-96)
         if selected then ui.icon('right',x+box.w-20,y+25,c.accent,16) end
     end
-    if #self.matches > box.rows then
-        local k = box.row*box.rows/#self.matches
-        ui.box(c.hover,391,box.y+(self.first-1)*k,3,box.rows*k,2)
-    end
+    local top,size=layoutUI.scrollbar(box,self.first,#self.matches)
+    if top then ui.box(c.dim,layout.rail-9,top,3,size,2) end
 end
 
 return list

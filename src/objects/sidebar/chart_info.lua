@@ -163,7 +163,11 @@ function GchartInfo:NuiList()
         if Nui:button(i18n:get('sub')) then remove = i end
         Nui:layoutRow('dynamic', layout.uiH, 2)
         Nui:label(i18n:get('linear_ramp_to_the_next'))
-        v.linear_ramp = Nui:combobox(v.linear_ramp + 1, {'OFF', 'ON'}) - 1
+        v.rampChoice = v.rampChoice or {}
+        v.rampChoice.value = v.linear_ramp + 1
+        if require('src.ui.select').value(v.rampChoice, {'OFF', 'ON'}) then
+            v.linear_ramp = v.rampChoice.value - 1
+        end
     end
     if remove then table.remove(self.bpmList,remove) end
 end

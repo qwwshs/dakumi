@@ -141,6 +141,8 @@ end
 
 setUiTheme(settings.theme)
 
+local controls = require 'src.ui.controls'
+local overlay = require 'src.ui.overlay'
 local appliedStyle
 room:load("start")
 
@@ -200,24 +202,31 @@ function love.update(dt)
     end
     AudioService:update(dt)
     BpmMeasureService:update()
+    controls:begin(room.__type)
+    if controls.popup then controls.popup.seen=false end
     room("update", dt)
+    if controls.popup and (not controls.popup.seen or room.__type~=controls.scope) then controls:close() end
 end
 
 function love.draw()
     room("draw")
     messageBox:draw()
     Nui:draw()
+    overlay.draw()
     cursor:apply(mouse.cursor)
 end
 
 -- 原生输入统一经过路由，主入口不再判断具体编辑控件。
 local InputRouter = require('src.services.inputRouter')
-local inputRouter = InputRouter.new({ui = Nui, root = app.root, capture = KeyCapture,
+local inputRouter = InputRouter.new({overlay = overlay, controls = controls, ui = Nui, root = app.root, capture = KeyCapture,
     keyboard = app.keyboard, uiKeyboard = app.uiKeyboard, mouse = app.mouse, window = app.window, report = log})
 for _, method in ipairs({'keypressed', 'keyreleased', 'wheelmoved', 'mousepressed',
     'mousereleased', 'mousemoved', 'textinput', 'focus'}) do
     local event = method
-    love[event] = function(...) return inputRouter:dispatch(event, ...) end
+    love[event] = function(...)
+        if event=='focus' and not (...) then require('src.objects.workspace').pointer:cancel() end
+        return inputRouter:dispatch(event, ...)
+    end
 end
 
 function love.quit()

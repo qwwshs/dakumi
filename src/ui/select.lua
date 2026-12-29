@@ -1,0 +1,35 @@
+-- 下拉框由宿主布局定位，列表脱离滚动容器绘制。选择结果在所属控件更新时提交。
+local ctx = require 'src.ui.controls'
+local overlay = require 'src.ui.overlay'
+local selectBox = {}
+local pending = setmetatable({}, {__mode='k'})
+
+function selectBox.field(id,title,items,checked,choose,multi)
+    local x,y,w,h=Nui:widgetBounds()
+    local anchor={x=x,y=y,w=w,h=h}
+    local p=ctx.popup
+    local active=p and p.id==id
+    local draw=require 'src.objects.workspace'
+    local caption=draw.fit(FONT.normal,tostring(title or ''),math.max(1,w-36))
+    local clicked=Nui:button(caption..(active and '  ▲' or '  ▼'))
+    if active then
+        p.anchor,p.items,p.checked,p.choose=anchor,items,checked,choose
+        overlay.place(p)
+    elseif clicked and #items>0 then
+        overlay.show({id=id,anchor=anchor,items=items,checked=checked,choose=choose,multi=multi,
+            label=function(i) return ctx.popup.items[i] end})
+        active=true
+    end
+    return active or false
+end
+
+function selectBox.value(state,items)
+    local picked=pending[state]
+    pending[state]=nil
+    local changed=picked and items[picked]~=nil and picked~=state.value
+    if changed then state.value=picked end
+    selectBox.field(state,items[state.value],items,function(i) return state.value==i end,
+        function(i) pending[state]=i end)
+    return changed or false
+end
+return selectBox

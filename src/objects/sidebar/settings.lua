@@ -1,3 +1,4 @@
+local selectBox = require 'src.ui.select'
 -- 读取设置文件
 local SpectrogramConfig = require('src.services.spectrogramConfig')
 local KeyCapture = require('src.services.keyCapture')
@@ -140,18 +141,18 @@ function Gsettings:Nui()
                 end
             elseif v[2] == "combobox" then
                 if v[1] == 'selection_mode' then
-                    Nui:combobox(v, {i18n:get('selection.shift'),i18n:get('selection.release')})
+                    selectBox.value(v, {i18n:get('selection.shift'),i18n:get('selection.release')})
                     settings.selection_mode = v.items[v.value]
                 elseif v[1] == 'ui_style' then
-                    Nui:combobox(v, {'Material Design', 'GitHub', 'Brutalist', 'Dakumi'})
+                    selectBox.value(v, {'Material Design', 'GitHub', 'Brutalist', 'Dakumi'})
                 elseif v[1] == 'theme' then
-                    Nui:combobox(v, { i18n:get('dark'), i18n:get('light') })
+                    selectBox.value(v, { i18n:get('dark'), i18n:get('light') })
                 elseif spectral then
                     local labels = {}
                     for index, item in ipairs(v.items) do labels[index] = i18n:get('spectrogram_choice_' .. item) end
-                    Nui:combobox(v, labels)
+                    selectBox.value(v, labels)
                 else
-                    Nui:combobox(v, v.items)
+                    selectBox.value(v, v.items)
                 end
 
             elseif v[2] == "PercentageSlider" then

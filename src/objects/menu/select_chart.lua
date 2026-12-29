@@ -1,15 +1,17 @@
 local ui = require 'src.objects.workspace'
 local Audio = require 'src.services.audioService'
 local charts = object:new('select_chart')
+local layoutUI = require "src.ui.layout"
 local box = require('config.layouts.menu').chartSelect
 local view = require 'src.objects.menu.view'
+local actions=layoutUI.row(box.x,box.w,14,{-1,146,200})
 local c = ui.colors
 local function tr(key) return i18n:get(key) end
 charts.first = 1
 
 function charts:reveal()
     local n, index = #menu.chartInfo.chart_name, menu.selectChartPos
-    self.first = math.max(1,index-box.rows+1,math.min(index,n-box.rows+1,self.first))
+    self.first = layoutUI.visible(self.first,n,box.rows,index)
 end
 
 function charts:move(step)
@@ -38,7 +40,9 @@ function charts:draw()
         ui.text(tr(col[2]),x+col[1],466,c.muted,FONT.normal)
     end
     if #rows == 0 then ui.text(tr('Create a chart first'),x,610,c.muted,FONT.label,w,'center') end
-    for i = self.first,math.min(self.first+box.rows-1,#rows) do
+    local last
+    self.first,last=layoutUI.visible(self.first,#rows,box.rows)
+    for i = self.first,last do
         local y = box.y + (i-self.first)*box.row
         local row = rows[i]
         local selected = i == menu.selectChartPos
@@ -64,15 +68,13 @@ function charts:draw()
         end
         if selected then ui.icon('check',x+w-28,y+28,c.accent,18) end
     end
-    if #rows > box.rows then
-        local k = box.rows*box.row/#rows
-        ui.box(c.hover,x+w+6,box.y+(self.first-1)*k,4,k*box.rows,2)
-    end
+    local top,size=layoutUI.scrollbar(box,self.first,#rows)
+    if top then ui.box(c.dim,x+w+6,top,4,size,2) end
     local entry = rows[menu.selectChartPos]
     ui.text(entry and entry.file or '',x,808,c.dim,FONT.body,550)
-    ui.button(1190,786,146,44,'delete',tr('delete chart'),entry and view.deleteChart,'danger')
+    ui.button(actions[2].x,786,actions[2].w,44,'delete',tr('delete chart'),entry and view.deleteChart,'danger')
     local canOpen = entry and entry.is_true_chart and Audio:getSource()
-    ui.button(1350,786,200,44,'edit',tr('edit chart'),canOpen and view.open,'primary','Enter')
+    ui.button(actions[3].x,786,actions[3].w,44,'edit',tr('edit chart'),canOpen and view.open,'primary','Enter')
 end
 
 return charts

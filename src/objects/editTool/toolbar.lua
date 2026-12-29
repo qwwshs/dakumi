@@ -6,6 +6,8 @@ local draw = require 'src.objects.workspace'
 local c = draw.colors
 local ly = require 'config.layouts.editTool'
 local toolbar = {}
+local controls = require 'src.ui.controls'
+local overlay = require 'src.ui.overlay'
 local palette = require 'src.objects.editTool.palette'
 local fields = {'denom', 'scale', 'track', 'fence', 'speed'}
 local hidden = '#00000000'
@@ -126,7 +128,9 @@ function toolbar.menuInput(tool, method, x, y, button)
     end
     if button == 1 and y >= 0 and y < ly.y and x >= 0 and x < #menus*menuWidth then
         local index = math.floor(x/menuWidth)+1
-        if tool.menuOpen == index then tool.menuOpen = nil else tool.menuOpen = index end
+        local same=tool.menuOpen==index
+        controls:close()
+        tool.menuOpen=not same and index or nil
         return true
     end
     if tool.menuOpen then
@@ -134,12 +138,6 @@ function toolbar.menuInput(tool, method, x, y, button)
             return false
         end
         tool.menuOpen = nil
-        return true
-    end
-    -- 同帧按下和松开时，逐帧查询透明按钮会漏掉点击。与工具选择共用场景路由。
-    local action = button == 1 and actionAt(tool, x, y)
-    if action then
-        actions[action[1]](tool)
         return true
     end
 end
@@ -162,42 +160,34 @@ local function menuBar(tool)
     palette:filterMenu()
     Nui:layoutSpaceEnd()
     Nui:menubarEnd()
-    -- 外部点击和 Esc 也要在帧内结束弹窗，释放宿主窗口的输入。
-    local index = tool.menuOpen or tool.popupIndex
-    local group = menus[index]
-    tool.popupIndex = tool.menuOpen
-    if not group then return end
-    local chosen
-    local panel = draw.hex(c.panel)
-    Nui:stylePush({window={background=panel,['fixed background']=panel,padding={x=8,y=0},spacing={x=0,y=0}}})
-    if Nui:popupBegin('static','toolbar-menu',(index-1)*menuWidth,0,popupWidth,(#group-1)*itemHeight+8,'border') then
-        Nui:layoutRow('dynamic',itemHeight,1)
-        for i=2,#group do
-            local id = group[i]
-            local label = id == 'GitHub' and id or i18n:get((commands[id] or targeted[id]) and 'keybind.action.'..id or id)
-            if id == 'fastScroll' then
-                label = (editState.fastScroll and '[x]  ' or '[ ]  ') .. label
-            elseif id == 'directEventEditing' then
-                label = (editState.demoCaptured and '[x]  ' or '[ ]  ') .. label .. '    ' .. draw.key(id)
-            end
-            local x,y,w,h = Nui:widgetBounds()
-            if draw.inside(x,y,w,h) then
-                mouse.cursor = 'hand'
-                local hover = draw.hex(c.hover)
-                Nui:rectMultiColor(x,y,w,h,hover,hover,hover,hover)
-            end
-            local needsSelection = targeted[id] or id=='copy' or id=='cut' or id=='deleteSelect' or id=='deleteAllSelect' or id=='clearSelection'
-            if needsSelection and not hasSelection() then
-                Nui:label(label,'left',draw.hex(c.dim))
-            elseif Nui:menuItem(label) then chosen = id end
-        end
-        if chosen or not tool.menuOpen then
-            Nui:popupClose()
-            tool.popupIndex = nil
-        end
-        Nui:popupEnd()
+    local index=tool.menuOpen
+    if index and controls.popup and controls.popup.id==tool then
+        controls.popup.seen=true
+    elseif index then
+        local items={unpack(menus[index],2)}
+        overlay.show({
+            id=tool, items=items, menu=#menus*menuWidth, row=itemHeight, width=popupWidth,
+            anchor={x=(index-1)*menuWidth,y=0,w=menuWidth,h=ly.y},
+            label=function(i)
+                local id=items[i]
+                local label=id=='GitHub' and id or i18n:get((commands[id] or targeted[id]) and 'keybind.action.'..id or id)
+                if id=='fastScroll' then return (editState.fastScroll and '[x]  ' or '[ ]  ')..label end
+                if id=='directEventEditing' then
+                    return (editState.demoCaptured and '[x]  ' or '[ ]  ')..label,draw.key(id)
+                end
+                return label
+            end,
+            disabled=function(i)
+                local id=items[i]
+                return (targeted[id] or id=='copy' or id=='cut' or id=='deleteSelect'
+                    or id=='deleteAllSelect' or id=='clearSelection') and not hasSelection()
+            end,
+            choose=function(i) tool.chosen=items[i] end,
+            onClose=function() tool.menuOpen=nil end,
+        })
     end
-    Nui:stylePop()
+    local chosen=tool.chosen
+    tool.chosen=nil
     if not chosen then return end
     tool.menuOpen = nil
     if actions[chosen] then actions[chosen](tool)
@@ -219,6 +209,12 @@ function toolbar.update(tool)
     local opened = Nui:windowBegin('editTool', ly.x, 0, ly.w, ly.y+ly.h)
     if opened then
         menuBar(tool)
+        if not tool.menuOpen and not palette.filterOpen and not tool:getObject('noteOptions').open then
+            for _, action in ipairs(ly.actions) do
+                local id,x,w=unpack(action)
+                controls:add(id,x,ly.y+ly.buttonY,w,ly.buttonH,controls.layer.toolbar,function() actions[id](tool) end)
+            end
+        end
         if actionAt(tool, mouse.x, mouse.y) then mouse.cursor = 'hand' end
         Nui:layoutSpaceBegin('static', ly.h, #fields * 3 + 2)
         denom:Nui(field)
@@ -264,24 +260,24 @@ function toolbar.draw()
     draw.box(c.panel, ly.x, ly.transportH, ly.w, ly.h - ly.transportH)
     draw.box(c.edge, ly.x, ly.h-1, ly.w, 1)
     draw.brand(16, 28)
-    draw.text(menu:songTitle(), 258, 18, c.text, FONT.body, 170)
-    draw.text(menu:chartTitle(), 258, 38, c.muted, FONT.normal, 170)
+    draw.text(menu:songTitle(), ly.title.x, 18, c.text, FONT.body, ly.title.w)
+    draw.text(menu:chartTitle(), ly.title.x, 38, c.muted, FONT.normal, ly.title.w)
     local hovered = actionAt(editTool, mouse.x, mouse.y)
     for _, action in ipairs(ly.actions) do
         local id, x, w, icon, label, style = unpack(action)
         if id == 'play pause' and Audio:isPlaying() then icon = 'pause' end
         local hot = action == hovered
         draw.control(x, ly.buttonY, w, ly.buttonH, icon, label and i18n:get(label),
-            style, hot, hot and mouse.down)
+            style, hot, hot and controls.pressed and controls.pressed.id==id)
     end
     local position = Audio:getCurrentBeat()
-    draw.text(draw.time(Audio:getCurrentTime(), true), 562, 28, c.accent, FONT.title, 132)
-    draw.text('/  ' .. draw.time(Audio:getDuration()), 697, 30, c.muted, FONT.normal, 70)
-    draw.box(c.edge, 775, 12, 1, 32)
-    draw.text(i18n:get('beat'), 796, 16, c.muted, FONT.normal)
-    draw.text(string.format('%.3f', position), 796, 37, c.text, FONT.body, 90)
-    draw.text('BPM', 892, 16, c.muted, FONT.normal)
-    draw.text(bpmAt(position), 892, 37, c.text, FONT.body, 76)
+    draw.text(draw.time(Audio:getCurrentTime(), true), ly.time.x, 28, c.accent, FONT.title, ly.time.w-3)
+    draw.text('/  ' .. draw.time(Audio:getDuration()), ly.duration.x, 30, c.muted, FONT.normal, ly.duration.w-8)
+    draw.box(c.edge, ly.beat.x-21, 12, 1, 32)
+    draw.text(i18n:get('beat'), ly.beat.x, 16, c.muted, FONT.normal)
+    draw.text(string.format('%.3f', position), ly.beat.x, 37, c.text, FONT.body, 90)
+    draw.text('BPM', ly.bpm.x, 16, c.muted, FONT.normal)
+    draw.text(bpmAt(position), ly.bpm.x, 37, c.text, FONT.body, 76)
     for i, key in ipairs(fields) do
         draw.text(i18n:get('short '..key), 14+(i-1)*ly.fieldW, ly.fieldY+ly.fieldH/2,
             c.muted, FONT.normal, ly.labelW-2)

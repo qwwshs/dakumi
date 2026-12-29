@@ -9,7 +9,7 @@ local Audio = require 'src.services.audioService'
 local draw = require 'src.objects.workspace'
 
 function demo:load(fromToolbar)
-    draw.pressed = nil
+    draw.pointer:cancel()
     draw.begin()
     self.open = true
     self.showUntil = fromToolbar and elapsed_time+2 or 0
@@ -20,7 +20,7 @@ end
 function demo:toggle(fromToolbar)
     if room.__type ~= self.__name then return room:to(self.__name, fromToolbar) end
     self.open = false
-    draw.pressed = nil
+    draw.pointer:cancel()
     room:load('edit')
 end
 
