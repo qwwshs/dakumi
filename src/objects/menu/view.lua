@@ -77,7 +77,6 @@ local function contours(x, y, w, h)
 end
 
 local function empty()
-    contours(WINDOW.w*0.1, WINDOW.h*0.14, WINDOW.w*0.8, WINDOW.h*0.38)
     ui.icon('logo',WINDOW.w/2,WINDOW.h*0.283,c.accent,90)
     ui.text(tr('first chart'),0,WINDOW.h*0.551,c.text,FONT.heading,WINDOW.w,'center')
     ui.text(tr('drop here'),0,WINDOW.h*0.61,c.muted,FONT.label,WINDOW.w,'center')
