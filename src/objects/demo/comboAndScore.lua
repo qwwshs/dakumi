@@ -51,7 +51,7 @@ function comboAndScore:update(dt)
             break
         end
     end
-    self.score = tostring(math.min(math.floor(1000000 * combo / allTrueNote), 1000000))
+    self.score = tostring(math.min(math.floor(1000000 * combo / math.max(1, allTrueNote)), 1000000))
     self.combo = tostring(math.min(combo, allTrueNote))
     --补0
     while #self.score < 7 do

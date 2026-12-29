@@ -6,6 +6,7 @@ local SpectrogramRuler = require('src.services.spectrogramRuler')
 local play = require 'src.rooms.play'
 local palette = require 'src.objects.editTool.palette'
 local toolbar = require 'src.objects.editTool.toolbar'
+local renderPanel=require 'src.video.panel'
 local slider = require 'src.objects.play.slider'
 local shortcuts = require 'src.objects.play.shortcuts'
 _G.play = play
@@ -37,6 +38,12 @@ function edit:update(dt)
         room:to('menu')
         return
     end
+    if renderPanel.open then
+        play:updateTracks()
+        toolbar.update(editTool)
+        renderPanel.update()
+        return
+    end
     self('update',dt)
     shortcuts:update()
 end
@@ -54,6 +61,7 @@ end
 
 -- 特殊控件的优先命中属于场景，输入路由不依赖 tabs。
 function edit:inputBeforeUI(method, x, y, button)
+    if renderPanel.open then return renderPanel.input(method,x,y,button) end
     if shortcuts.open then return shortcuts:inputBeforeUI(method, x, y, button) end
     if toolbar.menuInput(editTool, method, x, y, button) then return true end
     if method == 'mousepressed' then
@@ -69,6 +77,7 @@ end
 
 -- UI 消费滚轮后，只通知工具栏和侧栏，避免同时滚动谱面。
 function edit:uiWheelmoved(x, y)
+    if renderPanel.open then return end
     if shortcuts.open or editTool.menuOpen or play.pan then return end
     if SpectrogramRuler:wheelmoved(x,y) then return end
     if mouse.y < editTool.layout.y + editTool.layout.h then editTool:wheelmoved(x, y) end
@@ -76,6 +85,7 @@ function edit:uiWheelmoved(x, y)
 end
 
 function edit:mousepressed( x, y, button, istouch, presses )
+    if renderPanel.open then return end
     if shortcuts.open or editTool.menuOpen then return end
     if slider:contains(x,y) then return slider:mousepressed(x,y,button) end
     if SpectrogramRuler:contains(x, y) then return end
@@ -84,6 +94,7 @@ function edit:mousepressed( x, y, button, istouch, presses )
 end
 
 function edit:wheelmoved(x,y)
+    if renderPanel.open then return end
     if shortcuts.open or editTool.menuOpen or play.pan then return end
     if SpectrogramRuler:wheelmoved(x,y) then return end
     self('wheelmoved',x,y)

@@ -524,8 +524,25 @@ function love.update(dt)
         tapKey('tab')
         assert(not demo.open and results.prompts == 1, '悬停返回按钮时 Tab 未正常退出预览')
         print('PASS: 预览返回按钮、曲库确认和全屏预览快捷键相互独立')
-    elseif frame > 64 and not results.pickerStart then
-        if shortcutCase(frame-64, point, tapKey) then results.pickerStart=frame end
+    elseif frame==65 then
+        point(39,15)
+        love.mousepressed(39,15,1,false,1)
+        love.mousereleased(39,15,1,false,1)
+    elseif frame==66 then
+        local menu=assert(require('src.ui.controls').popup)
+        assert(menu.label(2)==i18n:get('menu.render'))
+        point(90,89)
+        love.mousepressed(90,89,1,false,1)
+        love.mousereleased(90,89,1,false,1)
+    elseif frame==67 then
+        assert(require('src.video.panel').open and not editTool.menuOpen,'文件菜单未打开渲染窗口')
+        tapKey('tab')
+        assert(not demo.open,'渲染窗口快捷键穿透')
+    elseif frame==68 then
+        tapKey('escape')
+        assert(not require('src.video.panel').open,'渲染窗口未关闭')
+    elseif frame > 68 and not results.pickerStart then
+        if shortcutCase(frame-68, point, tapKey) then results.pickerStart=frame end
     elseif results.pickerStart and require('tests.editor_input_love.trans_picker')(frame-results.pickerStart,point,tapKey) then
         assert(results.prompts == 1, '菜单外点击触发曲库弹窗')
         local report=rawOpen(project..'/.zcode/editor_input_love.txt','w')
