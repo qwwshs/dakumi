@@ -1,9 +1,9 @@
 name: Dakumi desktop
 on:
   push:
-    branches: [future]
+    branches: [main, future]
   pull_request:
-    branches: [future]
+    branches: [main, future]
   workflow_dispatch:
 
 permissions:
@@ -165,10 +165,10 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  prerelease:
+  publish:
     needs: desktop
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/future' &&
+      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/future') &&
       contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-24.04
     permissions:
@@ -180,7 +180,7 @@ jobs:
           pattern: Dakumi-*
           path: dist
           merge-multiple: true
-      - name: Publish desktop prerelease
+      - name: Publish desktop release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -190,7 +190,14 @@ jobs:
           files=(dist/Dakumi-windows-x64.zip dist/Dakumi-linux-x64.tar.gz dist/Dakumi-macos-universal.tar.gz)
           unzip -tq "${files[0]}"
           for file in "${files[@]:1}"; do tar -tzf "$file" >/dev/null; done
-          tag="future-${GITHUB_SHA:0:12}"
+          if [[ "$GITHUB_REF_NAME" == main ]]; then
+            prerelease=false
+            latest=true
+          else
+            prerelease=true
+            latest=false
+          fi
+          tag="${GITHUB_REF_NAME}-${GITHUB_SHA:0:12}"
           tar -xOf "${files[1]}" Dakumi-linux-x64/build/release.md > notes.md
           version=$(tar -xOf "${files[1]}" Dakumi-linux-x64/build/info.json | jq -er .version)
           test -s notes.md
@@ -200,9 +207,9 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease \
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease="$prerelease" \
               --title "Dakumi $version · $tag" --notes-file notes.md
           fi
           gh release upload "$tag" "${files[@]}" --clobber
-          gh release edit "$tag" --draft=false --prerelease --latest=false
+          gh release edit "$tag" --draft=false --prerelease="$prerelease" --latest="$latest"
           gh release view "$tag" --json url,assets,isPrerelease

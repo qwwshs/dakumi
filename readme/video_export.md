@@ -14,10 +14,10 @@ Windows 首次使用优先查找缓存和 PATH 中兼容的 FFmpeg 共享库（a
 
 ## GitHub Actions 桌面包
 
-推送到 `future` 时，最后一条提交消息决定是否构建桌面包。标记不区分大小写。
+推送到 `main` 或 `future` 时，最后一条提交消息决定是否构建桌面包。标记不区分大小写。
 
-- `[release] 修复视频导出` 构建三个平台并在全部通过后发布 [GitHub 预发布版](https://github.com/qwwshs/dakumi/releases)。标签为 `future-提交哈希前12位`，说明取自去掉标记的提交消息。重复运行不会覆盖已发布版本。
-- `[build] 测试视频导出` 只生成 Actions 产物。普通提交只运行检查与回归。面向 future 的拉取请求和手动构建不发布。
+- `[release] 修复视频导出` 构建三个平台并在全部通过后发布 [GitHub 发行版](https://github.com/qwwshs/dakumi/releases)。`main` 发布正式版并标记为最新版，`future` 发布预发布版。标签为分支名加连字符和提交哈希前 12 位。说明包含版本描述、提交消息、`build/CHANGELOG.md` 和运行说明。重复运行不会覆盖已发布版本。
+- `[build] 测试视频导出` 只生成 Actions 产物。普通提交只运行检查与回归。面向这两个分支 的拉取请求和手动构建不发布。
 
 从 Releases 下载平台压缩包，或在 Actions → Dakumi desktop 选择对应提交，从 Artifacts 下载平台包，解压到可写目录。Windows x64 运行 Dakumi.exe，Linux x64 运行 Dakumi，Intel Mac 和 Apple 芯片 Mac 均下载 Dakumi-macos-universal，解压后打开 Dakumi.command。请保留整个文件夹。macOS 包未经开发者 ID 签名和公证。
 

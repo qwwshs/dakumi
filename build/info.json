@@ -1,5 +1,5 @@
 {
   "version": "0.6.0",
-  "description": "Dakumi 谱面编辑器桌面预览版",
+  "description": "Dakumi 谱面编辑器桌面版",
   "instructions": "解压后保留整个目录。Windows 运行 Dakumi.exe，Linux 运行 Dakumi，Intel Mac 和 Apple 芯片 Mac 均打开 Dakumi.command。"
 }
