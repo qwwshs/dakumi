@@ -5,9 +5,6 @@ local Event = require("src.objects.Event")
 local CoordinateService = require("src.services.coordinateService")
 
 function alt:keypressed(key)
-    if not iskeyboard.alt then
-        return
-    end
     local is_note = sidebar.displayed_content == "note"
     local is_event = sidebar.displayed_content == "event"
     local note_or_event_index = sidebar.incoming[1]

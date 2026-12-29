@@ -16,27 +16,8 @@ function speed:wheelmovedInEditTool(x, y)
         end
     end
 end
-function speed:Nui() --渲染
-    self.usemouse = false
-    if Nui:groupBegin(self.text,'border') then
-        Nui:layoutRow('dynamic', self.layout.groupRowH, 2)
-        Nui:label(i18n:get(self.text))
-        if ui:imageButton(isImage.up) then
-            self:to(self.speed + 0.1)
-        end
-        local active = ui:edit('field', self.useToSpeed)
-        if active == 'active' then
-            mouse.cursor = 'sizens'
-            if iskeyboard['ctrl'] then
-                self.usemouse = true
-            end
-        end
-        if ui:imageButton(isImage.down) then
-            self:to(math.max(self.speed - 0.1, 0.1))
-        end
-
-        Nui:groupEnd()
-    end
+function speed:Nui(field)
+    self.usemouse = field(5, self, 'speed', self.useToSpeed, 0.1, 0.1)
 end
 
 function speed:update(dt)

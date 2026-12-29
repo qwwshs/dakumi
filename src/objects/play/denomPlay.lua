@@ -1,65 +1,68 @@
---denom播放
-local CoordinateService = require("src.services.coordinateService")
-denomPlay = object:new('denomPlay')
-local beat_y = 0
-local fontHeight = love.graphics.getFont():getHeight() --字体高度
-local print_w = 35
-function denomPlay:draw()
-    local isbeat = 1
-    local isdenom = 1
-    local r, g, b = 1, 1, 1
-    local start_beat = CoordinateService:yToBeat(WINDOW.h)
-    local end_beat = CoordinateService:yToBeat(0)
-    for i = math.floor(start_beat * denom.denom), math.ceil(end_beat * denom.denom) do
-        isbeat = i / denom.denom
-        beat_y = CoordinateService:toY(isbeat)
-        if beat_y > WINDOW.h then
-            goto next
-        elseif beat_y < 0 then
-            break
-        end
-        if math.floor(isbeat) == isbeat then
-            goto beat
-        else
-            goto denom
-        end
-        ::beat::
-        love.graphics.setColor(play.colors.white)                                                          -- 节拍线颜色
-        love.graphics.rectangle("fill", play.layout.left_boundary, beat_y, play.layout.right_boundary, 1) -- 节拍线
-        love.graphics.push()
-            love.graphics.translate(play.layout.right_boundary + fontHeight + 2, beat_y )
-            love.graphics.rotate(math.rad(90))
-            love.graphics.printf(math.floor(isbeat),0,0, print_w, "center")
-        love.graphics.pop()
-        goto next
+-- 轨道底板画好后、音符画出前绘制网格，避免重叠轨道遮住节拍线。
+local Coordinate = require 'src.services.coordinateService'
+local draw = require 'src.objects.workspace'
+local denomPlay = object:new('denomPlay')
 
-        ::denom::
-        isdenom = math.floor(isbeat * denom.denom) - math.floor(isbeat) * denom.denom
-        r, g, b = unpack(play.colors.denom)
-        if denom.denom % 3 == 0 and denom.denom % 4 ~= 0 then
-            r, g, b = unpack(play.colors.denom3and4)
-        end
+-- 12 等分时，6/12、4/12、3/12 分别与其它分度下的半拍、三连音、四分拍同色。
+local keys = {[1]='beat',[2]='denomMid',[3]='denom3and4',[4]='denom2',[6]='denom6',[8]='denom8'}
+function denomPlay:lineColor(part, step)
+    local a, b = step, part
+    while b ~= 0 do a, b = b, a % b end
+    return play.colors[keys[step/a] or 'denom']
+end
 
-        if isdenom % 2 == 0 and denom.denom % 2 == 0 then
-            if isdenom == denom.denom / 2 then      --中线
-                r, g, b = unpack(play.colors.denomMid)
-            else
-                r, g, b = unpack(play.colors.denom2)
-            end
-        end
-        love.graphics.setColor(r, g, b, settings.denom_alpha / 100)
-        love.graphics.rectangle("fill", play.layout.left_boundary, beat_y, play.layout.right_boundary, 1)
-        goto next
-
-        ::next::
+-- 缩小后只保留原有拍点的子集，不改变实际吸附精度。
+function denomPlay:visibleStep()
+    local step = denom.denom
+    local limit = math.max(1, math.floor(denom.scale*100*WINDOW.scale/3))
+    if step <= limit then return step end
+    for n = limit, 2, -1 do
+        if step % n == 0 then return n end
     end
-    --鼠标指针所在位置所对应的beat渲染
-    if play:mouseInPlay() then     --在play里面
-        --根据距离反推出beat
-        love.graphics.setColor(play.colors.white_half)
-        love.graphics.rectangle("fill", play.layout.right_boundary,
-            CoordinateService:toY(beat:get(beat:toNearby(CoordinateService:yToBeat(mouse.y)))),
-            play.layout.left_boundary - play.layout.right_boundary, 2)
+    return 1
+end
+
+local function bounds(step, top)
+    local bottom = math.min(WINDOW.h, settings.judge_line_y + 12)
+    return math.ceil(Coordinate:yToBeat(bottom)*step), math.floor(Coordinate:yToBeat(top or play.layout.y)*step)
+end
+
+function denomPlay:drawLines(x, width, opacity, startY)
+    local step = self:visibleStep()
+    local first, last = bounds(step, startY)
+    -- 对齐物理像素，避免小窗口下不足一像素的细线随滚动时隐时现。
+    local scale = WINDOW.scale
+    local _, top = love.graphics.transformPoint(0,0)
+    local thickness = math.max(1, math.floor(scale+0.5))/scale
+    local function screenY(value)
+        return (math.floor(Coordinate:toY(value)*scale+top+0.5)-top)/scale
+    end
+    for i = first,last do
+        local part = i % step
+        local color = self:lineColor(part,step)
+        local alpha = (color[4] or 1)*opacity
+        if part ~= 0 then alpha = alpha*settings.denom_alpha/100 end
+        love.graphics.setColor(color[1],color[2],color[3],alpha)
+        love.graphics.rectangle('fill',x,screenY(i/step),width,thickness)
+    end
+    if play:mouseInPlay() and mouse.x >= play.layout.slider.w then
+        local pos = beat:toNearby(Coordinate:yToBeat(mouse.y))
+        draw.box(play.colors.white_half, x, screenY(pos), width, thickness)
+    end
+end
+
+-- 拍号在最右侧单独绘制，多标签页共用同一列。
+function denomPlay:draw()
+    local first, last = bounds(1)
+    local gap = math.max(1,math.ceil(22/(denom.scale*100)))
+    for i = first,last do
+        if i % gap == 0 then
+            love.graphics.push('all')
+            love.graphics.translate(play.layout.right_boundary+10, Coordinate:toY(i))
+            love.graphics.rotate(math.pi/2)
+            draw.text(i, -26, 0, draw.colors.muted, FONT.normal, 52, 'center')
+            love.graphics.pop()
+        end
     end
 end
 

@@ -38,7 +38,7 @@ end
 function denom:wheelmovedInPlay(x, y)
     --beat更改
     local temp = settings.contact_roller     --临时数值
-    if input('accelerate') then
+    if input('accelerate') or require('src.utils.editState').fastScroll then
         temp = temp * 4
     end
     if y > 0 then
@@ -58,51 +58,9 @@ function denom:wheelmovedInPlay(x, y)
     AudioService:setCurrentBeat(math.floor(current) + min_denom / self.denom, {pause = true})
 end
 
-function denom:Nui() --渲染
-    self.usemouse_denom = false
-    self.usemouse_scale = false
-    if Nui:groupBegin(self.text, 'border') then
-        Nui:layoutRow('dynamic', self.layout.groupRowH, 2)
-        Nui:label(i18n:get(self.text))
-        if ui:imageButton(isImage.up) then
-            self.denom = self.denom + 1
-            self.useToDenom.value = tostring(self.denom)
-        end
-        local active, changed = ui:edit('field', self.useToDenom)
-        if active == 'active' then
-            mouse.cursor = 'sizens'
-            if iskeyboard['ctrl'] then
-                self.usemouse_denom = true
-            end
-        end
-        if ui:imageButton(isImage.down) then
-            self.denom = math.max(self.denom - 1, 1)
-            self.useToDenom.value = tostring(self.denom)
-        end
-
-        Nui:groupEnd()
-    end
-    if Nui:groupBegin(self.text2, 'border') then
-        Nui:layoutRow('dynamic', self.layout.groupRowH, 2)
-        Nui:label(i18n:get(self.text2))
-        if ui:imageButton(isImage.up) then
-            self.scale = self.scale + 0.1
-            self.useToScale.value = tostring(self.scale)
-        end
-        local active = ui:edit('field', self.useToScale)
-        if active == 'active' then
-            mouse.cursor = 'sizens'
-            if iskeyboard['ctrl'] then
-                self.usemouse_scale = true
-            end
-        end
-        if ui:imageButton(isImage.down) then
-            self.scale = math.max(self.scale - 0.1, 0.1)
-            self.useToScale.value = tostring(self.scale)
-        end
-
-        Nui:groupEnd()
-    end
+function denom:Nui(field)
+    self.usemouse_denom = field(1, self, 'denom', self.useToDenom, 1, 1)
+    self.usemouse_scale = field(2, self, 'scale', self.useToScale, 0.1, 0.1)
 end
 
 function denom:update(dt)

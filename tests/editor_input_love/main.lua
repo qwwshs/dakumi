@@ -48,7 +48,7 @@ if not ok then
 end
 love.run = run
 local gameLoad, gameUpdate, gameDraw = love.load, love.update, love.draw
-local frame = 0
+local frame = -8
 function love.errorhandler(message)
     print(debug.traceback(tostring(message)))
     local report=rawOpen(project..'/.zcode/editor_input_love.txt','w')
@@ -60,6 +60,7 @@ end
 local slider = require('src.objects.play.slider')
 local ChartService = require('src.services.chartService')
 local AudioService = require('src.services.audioService')
+local shortcutCase = require('tests.editor_input_love.shortcuts')
 local results = {}
 function love.load()
     gameLoad({})
@@ -75,12 +76,64 @@ local function point(x, y)
     love.mouse.setPosition(x, y)
     love.mousemoved(x, y, 0, 0, false)
 end
+local function pointTool(name)
+    if demo.open and name == 'library' then
+        local r = demo.layout.backButton
+        return point(r.x+r.w/2,r.y+r.h/2)
+    end
+    local ly = editTool.layout
+    for _, action in ipairs(ly.actions) do
+        if action[1] == name then
+            point(action[2]+action[3]/2, ly.y+ly.buttonY+ly.buttonH/2)
+            return
+        end
+    end
+    error('缺少工具栏按钮 '..name)
+end
+
+local function tapKey(key)
+    love.keypressed(key, key, false)
+    love.keyreleased(key, key)
+end
+
 function love.update(dt)
     frame = frame + 1
+    if frame <= 0 then
+        local style = ({'github','brutalist','dakumi','material'})[math.floor((frame+7)/2)+1]
+        settings.ui_style = style
+        setUiTheme(frame % 2 == 0 and 'dark' or 'light')
+        local colors = require 'config.colors.theme'
+        assert(colors.style == style and colors.widgetStyle().button.rounding ==
+            ({github=6,brutalist=0,dakumi=0,material=16})[style])
+    end
     Nui:frameBegin()
     gameUpdate(0.016)
     Nui:frameEnd()
-    if frame == 2 then
+    if frame == -3 then
+        AudioService:pause()
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+    elseif frame == -2 then
+        assert(AudioService:isPlaying(), 'toolbar did not start on press')
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == -1 then
+        assert(AudioService:isPlaying(), 'release toggled playback twice')
+        AudioService:pause()
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,2,false,1)
+        love.mousereleased(mouse.x,mouse.y,2,false,1)
+    elseif frame == 0 then
+        assert(not AudioService:isPlaying(), 'right click toggled playback')
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == 1 then
+        assert(AudioService:isPlaying(), 'quick toolbar click did not play')
+        pointTool('play pause')
+        love.mousepressed(mouse.x,mouse.y,1,false,1)
+        love.mousereleased(mouse.x,mouse.y,1,false,1)
+    elseif frame == 2 then
+        assert(not AudioService:isPlaying(), 'quick toolbar click did not pause')
         point(slider.x+10, slider.y+slider.h*0.5)
         love.mousepressed(mouse.x, mouse.y, 1, false, 1)
         results.dragStart = slider.down
@@ -336,6 +389,75 @@ function love.update(dt)
         sidebar:to('nil')
         assert(redo:undo() and ChartService:getTrackField(2,'start_w')==20)
         print('PASS: real track initial fields, clear, reopen, display, serialization and undo/redo')
+    elseif frame == 48 then
+        -- 模拟取消，检查预览的返回按钮与曲库按钮重叠时，同一次点击只触发一层。
+        results.prompts = 0
+        love.window.showMessageBox = function()
+            results.prompts = results.prompts + 1
+            return 3
+        end
+        AudioService:seek(0, {pause=true})
+        ChartService:add(require('src.models.Note').new({type='note', track=2, beat={4,0,1}}))
+        sidebar:to('event', 1)
+        directEventEditing.open = true
+        results.tabs, results.track = tabs.list, track.track
+        assert(room:findContainer('edit/demo') == demo, '原有预览插件路径失效')
+        pointTool('preview')
+        love.mousepressed(mouse.x, mouse.y, 1, false, 1)
+    elseif frame == 49 or frame == 57 or frame == 60 then
+        love.mousereleased(mouse.x, mouse.y, 1, false, 1)
+    elseif frame == 51 then
+        assert(demo.open and room:getRoom(room.__type) == demo, '全屏预览未接管场景')
+        -- 新增的编辑对象无需了解预览，也不应该收到输入、更新或绘制。
+        local function hidden() error('隐藏的编辑场景仍收到了分发') end
+        results.probe = {update=hidden, draw=hidden, keypressed=hidden, mousemoved=hidden,
+            mousepressed=hidden, mousereleased=hidden, wheelmoved=hidden, textinput=hidden}
+        edit:addObject(results.probe)
+        love.wheelmoved(0, 1)
+        love.textinput('q')
+        point(450, 350)
+        local count = ChartService:getNoteCount()
+        tapKey('q')
+        assert(ChartService:getNoteCount() == count, '预览中触发了放置音符')
+        tapKey('space')
+        assert(AudioService:isPlaying(), '预览中无法播放')
+        tapKey('space')
+        assert(not AudioService:isPlaying(), '预览中无法暂停')
+        love.mousepressed(mouse.x, mouse.y, 2, false, 1)
+    elseif frame == 52 then
+        love.mousereleased(mouse.x, mouse.y, 2, false, 1)
+        pointTool('library')
+    elseif frame == 53 then
+        assert(not directEventEditing._menuOpen, '预览右键打开了编辑器菜单')
+        love.mousepressed(mouse.x, mouse.y, 1, false, 1)
+    elseif frame == 54 then
+        point(450, 350)
+        love.mousereleased(mouse.x, mouse.y, 1, false, 1)
+        assert(demo.open and results.prompts == 0, '拖出返回按钮松开应取消')
+        pointTool('library')
+    elseif frame == 56 then
+        love.mousepressed(mouse.x, mouse.y, 1, false, 1)
+        assert(demo.open, '返回按钮未配对按下与释放')
+        edit:deleteObject(results.probe)
+    elseif frame == 59 then
+        assert(not demo.open and room.__type == 'edit', '返回编辑未生效')
+        assert(tabs.list == results.tabs and track.track == results.track and
+            sidebar.displayed_content == 'event', '返回编辑重新加载了编辑状态')
+        assert(results.prompts == 0 and not edit.returnToLibrary, '返回编辑的点击穿透到曲库')
+        pointTool('library')
+        love.mousepressed(mouse.x, mouse.y, 1, false, 1)
+    elseif frame == 62 then
+        assert(results.prompts == 1 and room.__type == 'edit', '单独点击曲库应弹出一次确认')
+        point(450, 350)
+        tapKey('tab')
+        pointTool('library')
+    elseif frame == 64 then
+        assert(demo.open, 'Tab 未进入预览')
+        tapKey('tab')
+        assert(not demo.open and results.prompts == 1, '悬停返回按钮时 Tab 未正常退出预览')
+        print('PASS: 预览返回按钮、曲库确认和全屏预览快捷键相互独立')
+    elseif frame > 64 and shortcutCase(frame-64, point, tapKey) then
+        assert(results.prompts == 1, '菜单外点击触发曲库弹窗')
         local report=rawOpen(project..'/.zcode/editor_input_love.txt','w')
         if report then report:write('PASS: editor input, jump mode/unit, track initial values and history\n'); report:close() end
         love.event.quit(0)

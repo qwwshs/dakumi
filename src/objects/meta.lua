@@ -251,7 +251,9 @@ meta_settings = {
         spectrogram_gain_db = 0,        -- 只调整显示亮度，不改变音乐音量
         spectrogram_opacity = 90,       -- 声纹不透明度（0-100）
         spectrogram_ruler = 1,          -- 是否显示判定线下方的频率尺
+        selection_mode = 'shift',
         paste_preview_alpha = 0.75,     -- 粘贴预览透明度
+        ui_style = 'material',
         theme = 'dark'                  -- 界面主题：dark / light
     }
 }

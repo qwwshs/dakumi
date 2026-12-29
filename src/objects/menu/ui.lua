@@ -4,24 +4,14 @@ local ChartService = require("src.services.chartService")
 
 menuUI.chartTool = {}
 
-menuUI.chartTool = {}
-
 menuUI.chartTool[#menuUI.chartTool + 1] = {type = 'button',text = 'edit'}
 
 menuUI.chartTool[#menuUI.chartTool].func = function()
+    if not AudioService:getSource() then return messageBox:add('Not music') end
+    local entry = menu.chartInfo.chart_name[menu.selectChartPos]
+    if not entry then return messageBox:add('Create a chart first') end
+    if not entry.is_true_chart then return messageBox:add('Error chart') end
     AudioService:pause()
-    if not menu.chartInfo.chart_name[menu.selectChartPos] then
-        love.window.showMessageBox('Not music',i18n:get('Not music'))
-        return
-    end
-    if not menu.chartInfo.chart_name[menu.selectChartPos].is_true_chart then 
-        love.window.showMessageBox('Error chart',i18n:get('Error chart'))
-        return
-    end
-    if not menu.chartInfo.chart_name[menu.selectChartPos] then
-        love.window.showMessageBox('Create a chart first',i18n:get('Create a chart first'))
-        return
-    end
     log("load chart:",menu.chartInfo.chart_name[menu.selectChartPos].path)
 
     menu('toedit')
@@ -36,48 +26,37 @@ menuUI.chartTool[#menuUI.chartTool].func = function()
         return
     end
     room:to('edit')
-    love.window.setTitle(ChartService:getInfoField('song_name').."-"..ChartService:getInfoField('chart_name'))
+    love.window.setTitle(menu:songTitle() .. '  /  ' .. menu:chartTitle() .. '  -  Dakumi')
 end
 
 menuUI.chartTool[#menuUI.chartTool + 1] = {type = 'button',text = 'new chart'}
 
 menuUI.chartTool[#menuUI.chartTool].func = function()
-    if not menu.chartTab[menu.selectMusicPos] then love.window.showMessageBox("not music",i18n:get "plase import music flie") end
-    messageBox:add("new_chart")
-
-    nativefs.mount(PATH.base)
-
+    if not menu.chartTab[menu.selectMusicPos] then return messageBox:add('Not music') end
     local name = PATH.usersPath.chart..menu.chartTab[menu.selectMusicPos].."/new_chart"
     while nativefs.getInfo( name..".json" )  do
         name = name .."_new"
     end
 
-    local file = nativefs.newFile(name..".json")
-    file:open("w") --为了创建谱面
-    local isChart = {}
-    table.fill(isChart,meta_chart.__index)
-    file:write(dkjson.encode(isChart, {indent = true})) --初始化
-    file:close()
-
-    nativefs.unmount()
-    menu.chartInfo.chart_name =  {}
-    menu:select_music()
-
+    local data = {}
+    table.fill(data,meta_chart.__index)
+    local path = name .. '.json'
+    if not nativefs.write(path,dkjson.encode(data,{indent=true})) then return messageBox:add('save error') end
+    menu:select_music(path)
 end
 
-menuUI.chartTool[#menuUI.chartTool + 1] = {type = 'button',text = 'delete chart'}
+local function confirm(key, name)
+    return love.window.showMessageBox('Dakumi', i18n:get(key) .. '\n' .. name,
+        {i18n:get('cancel'), i18n:get('delete object'), escapebutton=1}) == 2
+end
 
-menuUI.chartTool[#menuUI.chartTool].func = function()
-        --找到谱面文件夹然后删除
-        if love.window.showMessageBox( "", i18n:get("delete chart?"),{'no','yes'} ) == 2 then
-            pcall(function() 
-                nativefs.mount(PATH.base)
-                nativefs.remove( menu.chartInfo.chart_name[menu.selectChartPos].path ) 
-                menu.selectChartPos = 1 
-                nativefs.unmount()
-            end)
-            menu:flushed()
-        end
+menuUI.chartTool[3] = {type = 'button',text = 'delete chart'}
+menuUI.chartTool[3].func = function()
+    local row = menu.chartInfo.chart_name[menu.selectChartPos]
+    if row and confirm('delete chart?',row.file) then
+        if not nativefs.remove(row.path) then return messageBox:add('delete error') end
+        menu:select_music()
+    end
 end
 
 menuUI.fileTool = {}
@@ -97,51 +76,14 @@ menuUI.fileTool[#menuUI.fileTool].func = function()
 end
 
 
---menuUI.fileTool[#menuUI.fileTool + 1] = {type = 'button',text = 'export'}
-
---menuUI.fileTool[#menuUI.fileTool].func = function()
---    if not menu.chartTab[menu.selectMusicPos] then
---        return
- --    end
---    nativefs.mount(PATH.base)
---    nativefs.createDirectory(PATH.usersPath.export) --防止有人运行一半删文件夹
-
---    local file_tab = nativefs.getDirectoryItems(PATH.usersPath.chart..menu.chartTab[menu.selectMusicPos]) --导出
---    for i,v in ipairs(file_tab) do
---        local info = nativefs.read(PATH.usersPath.chart..menu.chartTab[menu.selectMusicPos].."/"..v)
---        local file = io.open(PATH.usersPath.export.."/"..v, "wb")
---        file:write(info)
---        file:close()
---    end
---    local err = os.execute("cd "..PATH.usersPath.export.." && 7z a "..menu.chartTab[menu.selectMusicPos]..".zip"..[[ *]])  --导出 调用7zip
---    messageBox:add("export")
---    if err ~= 0 then
---        log("export error:"..err,menu.chartTab[menu.selectMusicPos]..".zip", [[ *]])
---    end
-    
---    for i,v in ipairs(file_tab) do
---        nativefs.remove(PATH.usersPath.export.."/"..v)  --删除
---    end
---    nativefs.unmount()
---end
-
-menuUI.fileTool[#menuUI.fileTool + 1] = {type = 'button',text = 'delete music'}
-
-menuUI.fileTool[#menuUI.fileTool].func = function()
-    --找到谱面文件夹然后删除
-    if love.window.showMessageBox( "", i18n:get("delete music?"),{'no','yes'} ) == 2 then
-        pcall(function() 
-            nativefs.mount(PATH.base)
-            local file_tab = nativefs.getDirectoryItems(PATH.usersPath.chart..menu.chartTab[menu.selectMusicPos]) --得到谱面文件夹下的所有文件
-            for i,v in ipairs(file_tab) do
-    
-                local s = nativefs.remove( PATH.usersPath.chart..menu.chartTab[menu.selectMusicPos].."/"..v ) --删除谱面文件夹下的所有文件 
-            end
-            nativefs.remove( PATH.usersPath.chart..menu.chartTab[menu.selectMusicPos] ) --删除谱面文件夹
-            nativefs.unmount()
-        end)
-        menu:flushed()
-    end
+menuUI.fileTool[3] = {type = 'button',text = 'delete music'}
+menuUI.fileTool[3].func = function()
+    local dir = menu:directory()
+    if not dir or not confirm('delete music?',menu.chartTab[menu.selectMusicPos]) then return end
+    AudioService:unload()
+    for _, file in ipairs(nativefs.getDirectoryItems(dir)) do nativefs.remove(dir .. file) end
+    if not nativefs.remove(dir:sub(1,-2)) then messageBox:add('delete error') end
+    menu:flushed()
 end
 
 menuUI.fileTool[#menuUI.fileTool + 1] = {type = 'button',text = 'flushed'}
@@ -153,7 +95,8 @@ end
 menuUI.fileTool[#menuUI.fileTool + 1] = {type = 'button',text = 'open directory'}
 
 menuUI.fileTool[#menuUI.fileTool].func = function()
-    love.system.openURL(love.filesystem.getSaveDirectory( ))
+    local path = nativefs.getWorkingDirectory():gsub('\\','/') .. '/' .. PATH.usersPath.chart
+    love.system.openURL((path:sub(1,1) == '/' and 'file://' or 'file:///') .. path)
 end
 
 return menuUI

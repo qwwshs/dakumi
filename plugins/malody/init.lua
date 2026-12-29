@@ -2,7 +2,7 @@
 
 local json = require('src.utils.dkjson')
 
-local M = {name = 'malody', type = 'import'}
+local M = {name = 'malody', type = 'import', extensions = {'mc', 'mcz'}}
 
 local serial = 0
 

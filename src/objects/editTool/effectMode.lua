@@ -45,16 +45,10 @@ function mode:Nui()
         self.previousLanes,self.previousClipboard=nil,nil
         clipboard.tab=table.copy(clipboard.meta)
     end
-    if Nui:groupBegin('effect_mode','border') then
-        Nui:layoutRow('dynamic',20,1)
-        Nui:label(i18n:get('effect_editor.title'))
-        Nui:layoutRow('dynamic',34,1)
-        local x,y,w,h=Nui:widgetBounds()
-        self.buttonBounds={x=x,y=y,w=w,h=h}
-        if Nui:button(i18n:get(Chart:isEditingEffect() and 'effect_editor.exit' or 'effect_editor.enter')) then
-            self:toggle()
-        end
-        Nui:groupEnd()
+    local x,y,w,h=Nui:widgetBounds()
+    self.buttonBounds={x=x,y=y,w=w,h=h}
+    if Nui:button(i18n:get(Chart:isEditingEffect() and 'effect_editor.exit' or 'effect_editor.enter')) then
+        self:toggle()
     end
 end
 return mode

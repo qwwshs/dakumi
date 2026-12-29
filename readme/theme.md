@@ -1,5 +1,7 @@
 # 自定义主题
 
+在编辑器设置中选择「主题」与「昼夜模式」，点击「保存」即可切换。默认使用 Material Design，也可以选择 GitHub、Brutalist 或沿用原版控件配色的 Dakumi。四种主题都支持日间和夜间模式。下方的自定义颜色会覆盖所选主题的对应默认值。
+
 在游戏目录的 `users/ui` 文件夹里新建 `theme.yml`，就能修改界面颜色、图标颜色和音符图片的拉伸方式。如果还没有这个文件夹，先启动一次游戏。文件请保存为 UTF-8 编码；修改后重新启动游戏才会生效。
 
 下面的例子可以直接复制。**配置名和值都用英文填写**；每行末尾由 `#` 开始的中文是说明，不会影响设置。`dark` 是夜间模式，`light` 是日间模式；游戏设置中的昼夜切换会自动选用对应的颜色。不想修改的部分可以删掉，剩余部分会使用游戏原来的颜色。
@@ -7,12 +9,18 @@
 ```yaml
 colors: # 界面配色
   dark: # 夜间模式
+    workspace: # 曲库和编辑工作区
+      base: "#101217" # 背景
+      panel: "#1B1D24" # 面板
+      accent: "#91B2FF" # 选中项、进度和主要按钮
     nuklear: # 文字、按钮等普通界面
       text: "#FFFFFF" # 文字颜色
       button: "#202830" # 按钮颜色
       button hover: "#34485C" # 鼠标移到按钮上时的颜色
     play: # 播放画面和编辑画面
       cyan: "#33C8E8" # 选中内容时的青色标记
+      denomMid: "#FF8F5EE0" # 半拍
+      denom2: "#57A6FFC2" # 四等分
       eventInDemo: # 演示画面中各类事件的颜色
         x: "#33C8E8" # X 事件的颜色
     tabs: # 标签页
@@ -88,12 +96,14 @@ note_slices: # 音符图片的九宫格拉伸
 | `colors.dark`、`colors.light` | 分别填写夜间和日间的颜色。 |
 | `nuklear` | 普通界面的文字、窗口、按钮、输入框等。例子里的 `text` 是文字，`button` 是按钮。 |
 | `play` | 播放画面和编辑画面的线条、选中标记等。还可填写 `white`（白色线条）、`red`（假音符标记）、`eventInDemo.w`（W 事件颜色）等。 |
-| `demo`、`menu`、`edit_tool` | 分别是演示画面的分数和连击、选歌界面、上方编辑工具栏。例如 `demo.combo` 是连击数字，`menu.dgray` 是菜单底色，`edit_tool.slider` 是滑块底色。 |
+| `workspace` | 曲库与编辑工作区的共用颜色。`bar` 是顶栏，`text` 是正文，`muted` 是辅助文字，`selected` 是选中项背景。 |
+| `demo`、`menu`、`edit_tool` | `demo.combo` 控制连击数字，`edit_tool.slider` 控制左侧波形条底色，`edit_tool.progress` 控制已播放部分和位置标记。旧配置中的 `menu.dgray`、`white`、`white_half` 和 `lred` 仍可用，优先读取 `workspace` 的对应值。 |
+| `play.beat`、`play.denomMid`、`play.denom3and4`、`play.denom2`、`play.denom6`、`play.denom8`、`play.denom` | 依次设置整拍、半拍、三等分、四等分、六等分、八等分及其它细分的线条颜色。 |
 | `tabs` | 标签页。`tab` 是未选中的标签，`activeTab` 是当前标签，`info_background` 是信息框底色。`close`、`laneOn`、`laneOff`、`plus` 需要按“平常、鼠标移上、按下”的顺序填写三种颜色。 |
 | `editor.canvas`、`editor.demo_background` | 分别是 edit 区和 demo 区的背景。`colors` 下的 `background` 是整个窗口的底色。 |
 | `ui_images` | 工具栏图标。`default` 改所有图标，也能用 `save` 只改保存图标。还可用 `play`（播放）、`pause`（暂停）、`up`/`down`（上下箭头）、`close`（关闭）、`add`/`sub`（加减）、`isbreak`（断开）、`github` 分别设置。 |
 | `judge_line` | 判定线。`inner` 是 demo 区判定线内部，`outer` 是外框，`edit` 是 edit 区判定线。 |
-| `note_slices` | 音符图片的九宫格设置。`note`、`wipe`、`hold` 可以分别填写。 |
+| `note_slices` | 工作区和预览都使用原始音符贴图。此处配置贴图的九宫格缩放。`note`、`wipe`、`hold` 可以分别填写。 |
 
 ## 中间缩放和两边缩放
 

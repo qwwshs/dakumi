@@ -2,7 +2,10 @@ local AudioService = require('src.services.audioService')
 --edit区域渲染
 local ChartService = require("src.services.chartService")
 local CoordinateService = require("src.services.coordinateService")
-local NoteSkin = require("src.services.noteSkin")
+local NoteSkin = require 'src.services.noteSkin'
+local EventSkin = require 'src.objects.play.editorSkin'
+local grid = require 'src.objects.play.denomPlay'
+local draw = require 'src.objects.workspace'
 local ThemeService = require("src.services.themeService")
 local Spectrogram = require("src.services.spectrogramService")
 local demoInEdit = object:new('demoInEdit')
@@ -28,7 +31,7 @@ local WAVE_CELL = 64        -- 峰值单元大小（采样数，约 1.45ms@44.1k
 local WAVE_PREFETCH_S = 4   -- 预取：超过当前视窗需求多少秒的音频（提前构建）
 local WAVE_BUILD_MS = 1.2   -- 已覆盖区域的构建时间预算（毫秒 CPU）
 local WAVE_BUILD_MS_GAP = 8 -- 首帧/跳转后的构建时间预算（毫秒 CPU）
-local WAVE_ALPHA = 0.45     -- 波形透明度（所有 y 位置一致）
+local WAVE_ALPHA = 0.28     -- 波形透明度（所有 y 位置一致）
 
 local wav = { cells = {}, built = -1, music = nil }
 local rows = { bands = {}, valid = false, pending = 0, needCell = 0 }
@@ -164,7 +167,7 @@ function demoInEdit:load()
     self.layout = play.layout.edit
 end
 
--- 绘制波形图：行条缓存 + 立体声分色（左蓝右橙）+ 亮度分档（顶部暗 → 底部亮）
+-- 波形按行缓存，立体声左蓝右橙，统一透明度以便看清事件。
 function demoInEdit:drawSample(pos, istrack)
     local data = AudioService:getSoundData()
     if not data then return end
@@ -253,11 +256,13 @@ function demoInEdit:draw(pos, istrack)
         -- 标签页窗口：内容、裁剪与不可编辑遮罩由实例绘制；顶部数值条由 tabs 用 Nuklear 绘制。
         local ly = tabs.layout
         local wx = self.x
-        if wx >= play.layout.x + play.layout.w or wx + ly.tabW <= play.layout.x then
+        local left = math.max(ly.gutter,wx)
+        if wx >= play.layout.x + play.layout.w or wx + ly.tabW <= left then
             return -- 完全在 play 区域外（滚动/拖出）则不绘制
         end
-        local w = math.min(ly.tabW, play.layout.x + play.layout.w - wx)
-        love.graphics.setScissor(wx, ly.region.y, w, ly.region.h)
+        local right = math.min(wx+ly.tabW, play.layout.x + play.layout.w)
+        love.graphics.push('all')
+        draw.clip(left, ly.region.y, right-left, ly.region.h)
         self:drawEditContent(wx, tabs:getTabTrack(self.tab))
         -- 不可编辑轨道覆盖 0.5 透明黑遮罩
         for k = 1, 5 do
@@ -267,30 +272,30 @@ function demoInEdit:draw(pos, istrack)
                     play.layout.edit.interval, ly.region.h)
             end
         end
-        love.graphics.setScissor()
+        love.graphics.pop()
         return
     end
     -- 默认实例：多标签页时窗口由各标签页实例绘制，自身只在单标签页时绘制
     if pos == nil and tabs and not tabs:isSingle() then
         return
     end
+    love.graphics.push('all')
+    draw.clip(pos or self.layout.x, self.layout.y, self.layout.w, self.layout.h)
     self:drawEditContent(pos or play.layout.edit.x, istrack or track.track)
+    love.graphics.pop()
 end
 
 -- 绘制单个 edit 窗口内容：波形/轨道/note/event（不含 Nuklear 信息板）
 function demoInEdit:drawEditContent(pos, istrack)
     -- edit 画布可由主题覆盖，日间未配置时保持较深底色。
     local canvasColor = ThemeService:editorColor(settings.theme, 'canvas')
-    if canvasColor or settings.theme == 'light' then
-        love.graphics.setColor(canvasColor or {0.38, 0.40, 0.44, 1})
+    if canvasColor or settings.theme == 'light' or self.tabbed then
+        love.graphics.setColor(canvasColor or (settings.theme=='light' and {0.13,0.16,0.22,1} or draw.colors.base))
         love.graphics.rectangle('fill', pos, self.layout.y, self.layout.w, self.layout.h)
     end
-    local one_track_w = self.layout.oneTrackW
+    grid:drawLines(pos, self.layout.w, 1)
     local interval = self.layout.interval
-    local track_x, track_y, track_w, track_h = self.layout.x, self.layout.y, self.layout.w, self.layout.h
-
-    local all_track_pos = play:get_all_track_pos()
-    local all_track = fTrack:track_get_all_track()
+    local track_y, track_w, track_h = self.layout.y, self.layout.w, self.layout.h
     local note_h = settings.note_height --25 * denom.scale
 
     local trackleft = {} --每个轨道的左边距（随窗口位置变化）
@@ -306,22 +311,15 @@ function demoInEdit:drawEditContent(pos, istrack)
         self:drawSample(pos, istrack)
     end
 
-    love.graphics.setColor(1, 1, 1, 0.4) -- 轨道分界线透明度
+    love.graphics.setColor(1, 1, 1, 0.4)
     for i = 1, #trackSequence do
-        love.graphics.rectangle("line", pos + interval * (i-1), track_y,interval , track_h)
+        love.graphics.rectangle("line", pos + interval * (i-1), track_y, interval, track_h)
     end
-
     love.graphics.setColor(1, 1, 1)
-    -- 侧线左
     love.graphics.rectangle("fill", pos, track_y, 3, track_h)
-
-    -- 侧线右
-    love.graphics.rectangle("fill", pos + interval * #trackSequence, track_y, 3, track_h)
-
-    --判定线
-    love.graphics.setColor(ThemeService:judgeColor(settings.theme, 'edit') or {1, 1, 1, 1})
+    love.graphics.rectangle("fill", pos + track_w - 3, track_y, 3, track_h)
+    love.graphics.setColor(ThemeService:judgeColor(settings.theme, 'edit') or play.colors.white)
     love.graphics.rectangle("line", pos, settings.judge_line_y, track_w, 10)
-
     love.graphics.setColor(1, 1, 1)
     --note(edit区域渲染)
     -- 只有谱面、轨道和可见范围均未改变且时间向前时才能复用下标。
@@ -420,7 +418,6 @@ function demoInEdit:drawEditContent(pos, istrack)
             love.graphics.setColor(1, 1, 1)
             local y = CoordinateService:toY(e:getBeatValue())
             local y2 = CoordinateService:toY(e:getBeat2Value())
-            local event_h2 = y - y2 - event_h * 2
             local x_pos = trackleft[e:getType()]
             if math.intersect(y, y2, WINDOW.h + note_h, -note_h) then
                 if traversal.event == 0 then traversal.event = i end
@@ -432,18 +429,7 @@ function demoInEdit:drawEditContent(pos, istrack)
                     love.graphics.printf(e:getEventGroup() ~= '' and e:getEventGroup() or
                         i18n:get('event_group.none'), trackleft.x, y2, interval * 4, 'center')
                 else
-                    NoteSkin.draw('hold_head', self.ui_hold, x_pos, y - event_h, event_w, event_h) -- 头
-                    love.graphics.printf(e:getFrom(), x_pos, y - event_h, interval, 'center')
-                    NoteSkin.draw('hold_body', self.ui_hold_body, x_pos, y2 + event_h, event_w, event_h2) -- 身
-                    NoteSkin.draw('hold_tail', self.ui_hold_tail, x_pos, y2, event_w, event_h) -- 尾
-                    love.graphics.printf(e:getTo(), x_pos, y2, interval, 'center')
-                    for k = 1, 10 do
-                        local nowx = (e:getFrom() - x_offset) / event_scale * interval + x_pos +
-                            fEvent:getTrans(e, k / 10) *
-                            ((e:getTo() - e:getFrom()) / event_scale * interval)
-                        local nowy = y + (y2 - y) * k / 10
-                        love.graphics.rectangle('fill', nowx, nowy - (y2 - y) / 10, 5, (y2 - y) / 10)
-                    end
+                    EventSkin.event(self, e, x_pos, interval, y, y2, x_offset, event_scale)
                 end
             elseif y < -note_h then
                 break
@@ -480,7 +466,9 @@ function demoInEdit:drawEditContent(pos, istrack)
         love.graphics.setColor(play.colors.white_half)
         local selectedX = se:getType() == 'event_group' and trackleft.x or trackleft[se:getType()]
         local selectedW = se:getType() == 'event_group' and interval * 4 or interval
-        love.graphics.rectangle('fill', selectedX, y2, selectedW, y - y2)
+        if selectedX then
+            draw.outline(play.colors.judge, selectedX+1, y2, selectedW-2, math.max(3,y-y2), 4)
+        end
     end
 
 end

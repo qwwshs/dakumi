@@ -50,6 +50,7 @@ local function archive(request)
 end
 return {
     name='takana_import',version='1.0.0',type='import',layer=20,
+    extensions={'t3pkg','t3proj','json'},
     review=function(_,request)
         if request.extension=='t3pkg' or request.extension=='t3proj' then return true end
         if request.extension~='json' then return false end

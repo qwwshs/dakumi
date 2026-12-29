@@ -2,7 +2,10 @@ local AudioService = require('src.services.audioService')
 --chartInfo界面
 local ChartService = require("src.services.chartService")
 local BpmMeasure = require('src.services.bpmMeasureService')
+local preference = require 'src.objects.sidebar.preference'
+local draw = require 'src.objects.workspace'
 local GchartInfo = group:new('chart info')
+GchartInfo.listName = 'chart-bpm-list'
 GchartInfo.type = "chart info"
 GchartInfo.layout = require('config.layouts.sidebar').chartInfo
 
@@ -28,6 +31,7 @@ local function editTextField(field)
 end
 
 function GchartInfo:load()
+    preference:load()
     self.chartor_v.value = sanitizeUtf8(ChartService:getInfoField('chartor'))
     self.artist_v.value = sanitizeUtf8(ChartService:getInfoField('artist'))
     self.chart_name_v.value = sanitizeUtf8(ChartService:getInfoField('chart_name'))
@@ -50,7 +54,45 @@ function GchartInfo:load()
     end
 end
 
+local function readBeat(entry)
+    local fields = entry.beat
+    local d = tonumber(fields[3].value)
+    return {tonumber(fields[1].value) or 0, tonumber(fields[2].value) or 0, d and d > 0 and d or 1}
+end
+
+local function position(entry)
+    local b = readBeat(entry)
+    return b[1]+b[2]/b[3]
+end
+
+function GchartInfo:save()
+    ChartService:change('history.edit_chart_info', function()
+        ChartService:setInfoField('chartor', sanitizeUtf8(self.chartor_v.value))
+        ChartService:setInfoField('artist', sanitizeUtf8(self.artist_v.value))
+        ChartService:setInfoField('chart_name', sanitizeUtf8(self.chart_name_v.value))
+        ChartService:setInfoField('song_name', sanitizeUtf8(self.song_name_v.value))
+        ChartService:setOffset(tonumber(self.offset.value) or 0)
+        preference:apply()
+        local list = {}
+        for i, entry in ipairs(self.bpmList) do
+            local bpm = tonumber(entry.bpm.value)
+            list[i] = {
+                bpm = bpm and bpm > 0 and bpm or 120,
+                beat = readBeat(entry),
+                linear_ramp = entry.linear_ramp,
+            }
+        end
+        ChartService:setBpmList(list)
+        ChartService:sortBpmList()
+    end)
+end
+
+function GchartInfo:headerAction()
+    if ui:tip(i18n:get('save')) then self:save() end
+end
+
 function GchartInfo:Nui()
+    local accent = draw.hex(draw.colors.accent)
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
     Nui:label(i18n:get'chartor')
     editTextField(self.chartor_v)
@@ -63,7 +105,7 @@ function GchartInfo:Nui()
     Nui:label(i18n:get'offset(ms)')
     ui:edit('field',self.offset)
 
-    Nui:layoutRow('dynamic', self.layout.uiH, 1)
+    Nui:layoutRow('dynamic', 30, 1)
     if Nui:button(i18n:get(BpmMeasure:isBusy() and 'bpm_measure_busy' or 'bpm_measure')) and not BpmMeasure:isBusy() then
         BpmMeasure:start(function(bpm, offset)
             -- 仅更新测量字段，保留本页其它尚未保存的输入。
@@ -75,76 +117,55 @@ function GchartInfo:Nui()
         end)
     end
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols) --换两行
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    local layout = self.layout.bpmList
-    Nui:label(i18n:get'bpmlist')
-    if Nui:button(i18n:get('add')) then
-        --往当前beat位置添加一个bpm
-        local nearBeat = beat:toNearby(AudioService:getCurrentBeat())
-        self.bpmList[#self.bpmList + 1] = {
+    Nui:layoutRow('dynamic', 31, 1)
+    Nui:label(i18n:get('preference'), 'left', accent)
+    preference:Nui()
+
+    Nui:layoutRow('dynamic', 32, {0.66,0.34})
+    Nui:label(i18n:get('bpmlist')..'   '..#self.bpmList, 'left', accent)
+    if Nui:button('+  '..i18n:get('add')) then
+        local near = beat:toNearby(AudioService:getCurrentBeat())
+        local entry = {
             bpm = {value = '120'},
-            beat = {
-                {value = tostring(nearBeat[1])},
-                {value = tostring(nearBeat[2])},
-                {value = tostring(nearBeat[3])}
-            },
-            linear_ramp = 0
+            beat = {{value = tostring(near[1])}, {value = tostring(near[2])}, {value = tostring(near[3])}},
+            linear_ramp = 0,
         }
-        table.sort(self.bpmList,function(a,b)
-            return tonumber(a.beat[1].value) + (tonumber(a.beat[2].value) / tonumber(a.beat[3].value)) < tonumber(b.beat[1].value) + (tonumber(b.beat[2].value) / tonumber(b.beat[3].value))
-        end)
-    end
-
-    Nui:layoutRow('dynamic', self.layout.bpmList.uiH, self.layout.bpmList.cols)
-
-    for i,v in ipairs(self.bpmList) do
-        Nui:label(i)
-        ui:edit('field',v.bpm)
-        ui:edit('field',v.beat[1])
-        ui:edit('field',v.beat[2])
-        ui:edit('field',v.beat[3])
-        if Nui:button(i18n:get('sub')) then
-            table.remove(self.bpmList,i)
+        self.bpmList[#self.bpmList+1] = entry
+        table.sort(self.bpmList, function(a,b) return position(a) < position(b) end)
+        for i, item in ipairs(self.bpmList) do
+            if item == entry then
+                Nui:groupSetScroll(self.listName, 0, (i-1)*2*(self.layout.bpmList.uiH+sidebar.layout.rowGap))
+                break
+            end
         end
-        Nui:layoutRow('dynamic', self.layout.bpmList.uiH, 2)
-        Nui:label(i18n:get 'linear_ramp_to_the_next')
-        v.linear_ramp = Nui:combobox(v.linear_ramp + 1, { 'OFF', 'ON' }) - 1
-
-
     end
 
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    if ui:tip(i18n:get('save')) then
-        -- 信息/offset/BPM 列表的整次保存归入同一事务
-        ChartService:change('history.edit_chart_info', function()
-        ChartService:setInfoField('chartor', sanitizeUtf8(self.chartor_v.value))
-        ChartService:setInfoField('artist', sanitizeUtf8(self.artist_v.value))
-        ChartService:setInfoField('chart_name', sanitizeUtf8(self.chart_name_v.value))
-        ChartService:setInfoField('song_name', sanitizeUtf8(self.song_name_v.value))
-        ChartService:setOffset(tonumber(self.offset.value) or 0)
-
-        -- 组装新的 BPM 列表并整体替换（保留原有替换/就地修改的语义）
-        local new_bpm_list = {}
-        for i, v in ipairs(self.bpmList) do
-            local bpm = tonumber(v.bpm.value) or 120
-            if bpm <= 0 then bpm = 120 end
-            new_bpm_list[i] = {
-                bpm = bpm,
-                beat = {
-                    tonumber(v.beat[1].value) or 0,
-                    tonumber(v.beat[2].value) or 0,
-                    tonumber(v.beat[3].value) or 1,
-                },
-                linear_ramp = v.linear_ramp,
-            }
-        end
-        ChartService:setBpmList(new_bpm_list)
-
-        ChartService:sortBpmList()
-        end)
-    end
+    local muted = draw.hex(draw.colors.muted)
+    Nui:layoutRow('dynamic', 20, self.layout.bpmList.cols)
+    Nui:label('#', 'centered', muted)
+    Nui:label('BPM', 'centered', muted)
+    Nui:label(i18n:get('beat'), 'centered', muted)
+    Nui:label(i18n:get('bpm.numerator'), 'centered', muted)
+    Nui:label(i18n:get('bpm.denominator'), 'centered', muted)
+    Nui:label('')
 end
 
+function GchartInfo:NuiList()
+    local layout = self.layout.bpmList
+    local remove
+    for i,v in ipairs(self.bpmList) do
+        Nui:layoutRow('dynamic', layout.uiH, layout.cols)
+        Nui:label(tostring(i))
+        ui:edit('field', v.bpm)
+        ui:edit('field', v.beat[1])
+        ui:edit('field', v.beat[2])
+        ui:edit('field', v.beat[3])
+        if Nui:button(i18n:get('sub')) then remove = i end
+        Nui:layoutRow('dynamic', layout.uiH, 2)
+        Nui:label(i18n:get('linear_ramp_to_the_next'))
+        v.linear_ramp = Nui:combobox(v.linear_ramp + 1, {'OFF', 'ON'}) - 1
+    end
+    if remove then table.remove(self.bpmList,remove) end
+end
 
 return GchartInfo

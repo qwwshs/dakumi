@@ -31,6 +31,12 @@ if settings.default_trans_type == 'bezier' then
 end
 --排版模式：属性，ui类型，后续内容combobox的选项，combobox的索引
 Gsettings.setting_type = { --类型
+    { 'language',       "combobox",        i18n:get_languages_table(), i18n:get_now_language_in_table(settings.language) },
+    { 'ui_style', 'combobox', {'material','github','brutalist','dakumi'} },
+    { 'theme',           "combobox",        { 'dark', 'light' }, settings.theme == 'light' and 2 or 1 },
+    { '',               'separator' },
+    {'selection_mode', 'combobox', {'shift','release'}, settings.selection_mode == 'release' and 2 or 1},
+    { '', 'keybindings' },
     { 'hit',            "switch" },
     { 'hit_sound',      "switch" },
     { 'hit_volume',     "PercentageSlider" },
@@ -66,9 +72,6 @@ Gsettings.setting_type = { --类型
     { '',               'separator' },
     { 'window_width',   "edit" },
     { 'window_height',  "edit" },
-    { '',               'separator' },
-    { 'language',       "combobox",        i18n:get_languages_table(), i18n:get_now_language_in_table(settings.language) },
-    { 'theme',           "combobox",        { 'dark', 'light' }, settings.theme == 'light' and 2 or 1 },
 }
 for i, v in ipairs(Gsettings.setting_type) do
     if v[2] == "edit" then
@@ -78,7 +81,7 @@ for i, v in ipairs(Gsettings.setting_type) do
     elseif v[2] == "combobox" then
         v.items = v[3]
         v.value = v[4] or 1
-        if v[1]:match('^spectrogram_') then
+        if v[1] == 'ui_style' or v[1]:match('^spectrogram_') then
             for index, item in ipairs(v.items) do if item == settings[v[1]] then v.value = index end end
         end
     elseif v[2] == "PercentageSlider" then --百分比滑块
@@ -98,7 +101,7 @@ local function syncSpectrogramField(v)
     v.externalValue = value
 end
 
-function Gsettings:Nui()
+local function drawKeybindings(self)
     Nui:layoutRow('dynamic', 28, 1)
     if Nui:button(i18n:get(self.keybindingsExpanded and 'keybind.collapse' or 'keybind.expand')) then
         self.keybindingsExpanded = not self.keybindingsExpanded
@@ -114,6 +117,9 @@ function Gsettings:Nui()
             end
         end
     end
+end
+
+function Gsettings:Nui()
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
     for i, v in ipairs(self.setting_type) do
         local spectral = v[1] == 'spectrogram' or v[1]:match('^spectrogram_')
@@ -133,7 +139,12 @@ function Gsettings:Nui()
                     v.value = 0
                 end
             elseif v[2] == "combobox" then
-                if v[1] == 'theme' then
+                if v[1] == 'selection_mode' then
+                    Nui:combobox(v, {i18n:get('selection.shift'),i18n:get('selection.release')})
+                    settings.selection_mode = v.items[v.value]
+                elseif v[1] == 'ui_style' then
+                    Nui:combobox(v, {'Material Design', 'GitHub', 'Brutalist', 'Dakumi'})
+                elseif v[1] == 'theme' then
                     Nui:combobox(v, { i18n:get('dark'), i18n:get('light') })
                 elseif spectral then
                     local labels = {}
@@ -146,6 +157,9 @@ function Gsettings:Nui()
             elseif v[2] == "PercentageSlider" then
                 Nui:slider(0, v, 100, 1)
 
+            elseif v[2] == 'keybindings' then
+                drawKeybindings(self)
+                Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
             elseif v[2] == "separator" then
                 -- 获取当前widget的边界
                 Nui:layoutRow('dynamic', 1, 1)

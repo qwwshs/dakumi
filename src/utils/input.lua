@@ -86,22 +86,40 @@ function input:setBinding(name, keys)
     return true
 end
 
+-- 菜单按动作名复用快捷键处理，避免同键的 Hold 和 Event 互相触发。
+-- 只在本次同步分发内生效，不改实际键盘状态和用户绑定。
+local activeAction
+function input:runAction(name, callback, ...)
+    if not bindings[name] then return end
+    local previous = activeAction
+    activeAction = name
+    local ok, err = pcall(callback, ...)
+    activeAction = previous
+    if not ok then error(err, 0) end
+end
+
 --- 检测快捷键是否被按下（作为 __call 元方法，可直接调用 input('name')）
 -- @tparam string name 快捷键名称
 -- @treturn boolean 是否按下
 function input:__call(name)
+    if activeAction then return name == activeAction end
+    return self:matches(name, keyboard)
+end
+
+-- 文本框和弹出菜单由 UI 持有按键，但与编辑器共用同一套组合键规则。
+function input:matches(name, state)
     local keys = bindings[name]
     if not keys then
         if dependencies and dependencies.log then dependencies.log('input not found', name) end
         return false
     end
     for _, key in ipairs(keys) do
-        if not keyboard[key] then
+        if not state[key] then
             return false
         end
     end
     --防止同时触发多个快捷键
-    for pressed, down in pairs(keyboard) do
+    for pressed, down in pairs(state) do
         local alias = modifierAlias[pressed]
         local covered = includes(keys, pressed) or (alias and includes(keys, alias))
         if pressed == 'ctrl' or pressed == 'alt' or pressed == 'shift' then

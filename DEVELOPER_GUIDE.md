@@ -217,7 +217,7 @@ CoordinateService 提供 `toY/yToBeat`、`trackToScreen/screenToTrackX`、`getEv
 
 自定义方法通过 `self('update', dt)` 等转发子内容，转发位置决定执行时机；未定义的方法自动下传。一次分发用快照，新对象下次执行，删除的对象立即跳过，改层下次生效。容器层不能拆分父方法自身的绘制，也不能让插件越过全局最后绘制的 Nuklear。
 
-当前编辑场景为 play 10、demo 20、editTool 30、tabs 40、sidebar 50。希望高于标签页绘制的插件可挂 `target='edit', layer=45`。任意路径查找用 `root:findContainer('edit/sidebar/event')`；完整挂载规则见 [插件文档](plugins/README.md#4-层与执行顺序)。
+编辑场景按 play 10、editTool 30、tabs 40、sidebar 50 的顺序分发。全屏预览使用独立的 `demo` 场景，`edit/demo` 仍可定位同一个容器。希望高于标签页绘制的插件可挂 `target='edit', layer=45`。任意路径查找用 `root:findContainer('edit/sidebar/event')`；完整挂载规则见 [插件文档](plugins/README.md#4-层与执行顺序)。
 
 ## 主题、键位与安全输入
 

@@ -13,10 +13,10 @@ return {
         h = 708,
     },
     tabW = 300,
-    plusW = 30,
+    plusW = 46,
     titleH = 24,
     rowH = 0,
-    gutter = 18,
+    gutter = require('config.layouts.play').slider.w, -- 多标签页左侧为全曲波形保留位置
     lane = { 'note', 'x', 'w', 'lpos', 'rpos' },
     demoW = 900,
     regionW = 1200,

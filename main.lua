@@ -26,9 +26,12 @@ mouse            = { x = 0, y = 0, down = false, cursor = '' }
 elapsed_time     = 0 -- 应用已运行时间（秒）
 
 --- 字体资源
-FONT             = {
-    normal = love.graphics.newFont("assets/fonts/LXGWNeoXiHei.ttf", 13), -- 普通字体
-    plus = love.graphics.newFont("assets/fonts/LXGWNeoXiHei.ttf", 26),   -- 大号字体
+local function font(size)
+    return love.graphics.newFont("assets/fonts/LXGWNeoXiHei.ttf", size)
+end
+FONT = {
+    normal = font(14), body = font(16), label = font(18), title = font(22),
+    plus = font(26), heading = font(36), brand = love.graphics.newFont(23)
 }
 
 --- 键盘按下状态
@@ -105,57 +108,20 @@ PluginManager:init({
 })
 
 Nui = nuklear.newUI()
-local uiThemeColors = {
-  dark = {
-    ['text'] = '#FFFFFF',                    -- 亮灰色文字
-    ['window'] = '#000000',                  -- 更深的窗口背景
-    ['header'] = '#202020',                  -- 头部背景
-    ['border'] = '#000000',                  -- 边框颜色
-    ['button'] = '#000000',                  -- 按钮默认
-    ['button hover'] = '#3D3D3D',            -- 按钮悬停
-    ['button active'] = '#7C7D80',           -- ImGui风格的蓝色激活状态
-    ['toggle'] = '#2D2D2D',                  -- 切换框背景
-    ['toggle hover'] = '#3D3D3D',            -- 切换框悬停
-    ['toggle cursor'] = '#1E6F9F',           -- 切换框光标（蓝色）
-    ['select'] = '#2d2d2d',                  -- 选择框背景
-    ['select hover'] = '#3D3D3D',            -- 选择框悬停
-    ['select active'] = '#232323',
-    ['slider'] = '#2D2D2D',                  -- 滑块背景
-    ['slider cursor'] = '#1E6F9F',           -- 滑块光标（蓝色）
-    ['slider cursor hover'] = '#2596D1',     -- 滑块光标悬停（亮蓝色）
-    ['slider cursor active'] = '#1A5A7A',    -- 滑块光标激活（深蓝色）
-    ['property'] = '#202020',                -- 属性区域
-    ['edit'] = '#2D2D2D',                    -- 编辑框
-    ['edit cursor'] = '#F0F0F0',             -- 编辑框光标
-    ['combo'] = '#2D2D2D',                   -- 组合框
-    ['chart'] = '#3D3D3D',                   -- 图表背景
-    ['chart color'] = '#1E6F9F',             -- 图表颜色（蓝色）
-    ['chart color highlight'] = '#FF5555',   -- 图表高亮（红色）
-    ['scrollbar'] = '#202020',               -- 滚动条背景
-    ['scrollbar cursor'] = '#404040',        -- 滚动条光标
-    ['scrollbar cursor hover'] = '#505050',  -- 滚动条光标悬停
-    ['scrollbar cursor active'] = '#1E6F9F', -- 滚动条光标激活（蓝色）
-    ['tab header'] = '#202020'               -- 标签页头部
-  },
-  light = {
-    ['text'] = '#25282C', ['window'] = '#F1F2F4', ['header'] = '#D9DDE2',
-    ['border'] = '#B8BEC6', ['button'] = '#E4E7EB', ['button hover'] = '#D1D7DE',
-    ['button active'] = '#B7C6D8', ['toggle'] = '#D9DDE2', ['toggle hover'] = '#CBD2DA',
-    ['toggle cursor'] = '#4387C5', ['select'] = '#E4E7EB', ['select hover'] = '#D1D7DE',
-    ['select active'] = '#C7D2DF', ['slider'] = '#D9DDE2', ['slider cursor'] = '#4387C5',
-    ['slider cursor hover'] = '#3478B6', ['slider cursor active'] = '#28649A',
-    ['property'] = '#E4E7EB', ['edit'] = '#FFFFFF', ['edit cursor'] = '#25282C',
-    ['combo'] = '#FFFFFF', ['chart'] = '#E4E7EB', ['chart color'] = '#4387C5',
-    ['chart color highlight'] = '#D94A4A', ['scrollbar'] = '#D9DDE2',
-    ['scrollbar cursor'] = '#AEB6C0', ['scrollbar cursor hover'] = '#929DAA',
-    ['scrollbar cursor active'] = '#4387C5', ['tab header'] = '#D9DDE2'
-  }
-}
+local workspaceColors = require 'config.colors.theme'
 
 function setUiTheme(theme)
     theme = theme == 'light' and 'light' or 'dark'
     settings.theme = theme
-    Nui:styleLoadColors(ThemeService:nuklearColors(theme, uiThemeColors[theme]))
+    local palette = workspaceColors.setTheme(theme, settings.ui_style)
+    -- 老主题的曲库底色与文字先作为默认值，workspace 中的显式颜色优先。
+    local menuColors = ThemeService:section('menu', theme)
+    for key, target in pairs({dgray='base',white='text',white_half='muted',lred='red'}) do
+        local override = ThemeService:color(menuColors[key])
+        if override then workspaceColors[target] = override end
+    end
+    ThemeService:overrideColorTable(workspaceColors, 'workspace', theme)
+    Nui:styleLoadColors(ThemeService:nuklearColors(theme, palette))
     if isImage and isImage.setTheme then isImage:setTheme(theme) end
     for _, name in ipairs({'play', 'demo', 'menu', 'editTool'}) do
         local ok, colors = pcall(require, 'config.colors.' .. name)
@@ -168,69 +134,14 @@ function setUiTheme(theme)
     local background = ThemeService:backgroundColor(theme)
     if background then
         love.graphics.setBackgroundColor(unpack(background))
-    elseif theme == 'light' then
-        love.graphics.setBackgroundColor(0.93, 0.94, 0.96, 1)
     else
-        love.graphics.setBackgroundColor(0, 0, 0, 1)
+        love.graphics.setBackgroundColor(unpack(workspaceColors.base))
     end
 end
 
 setUiTheme(settings.theme)
 
-Nui:stylePush {
-    ['window'] = { ['rounding'] = 0 },
-    ['button'] = {
-        ['rounding'] = 0,
-        ['text alignment'] = 'centered',     -- 文字居中
-        -- 纯图片按钮由 ui:imageButton 按原始比例绘制；此项仅作用于 Nuklear 内置图片按钮。
-        ['image padding'] = { x = 0, y = 0 }
-    },
-    ['contextual button'] = { ['rounding'] = 0 },
-    ['menu button'] = { ['rounding'] = 0 },
-    ['selectable'] = { ['rounding'] = 0 },
-    ['slider'] = { ['rounding'] = 0,},
-    ['progress'] = {
-        ['rounding'] = 0,
-        ['cursor rounding'] = 0,
-    },
-    ['property'] = {
-        ['rounding'] = 0,
-        ['edit'] = {
-            ['rounding'] = 0,
-            ['scrollbar'] = {
-                ['rounding'] = 0,
-                ['rounding cursor'] = 0
-            }
-        }
-    },
-    ['edit'] = {
-        ['rounding'] = 0,
-        ['scrollbar'] = {
-            ['rounding'] = 0,
-            ['rounding cursor'] = 0
-        }
-    },
-    ['chart'] = { ['rounding'] = 0 },
-    ['scrollh'] = {
-        ['rounding'] = 0,
-        ['rounding cursor'] = 0
-    },
-    ['scrollv'] = {
-        ['rounding'] = 0,
-        ['rounding cursor'] = 0
-    },
-    ['tab'] = {
-        ['rounding'] = 0,
-        ['tab maximize button'] = { ['rounding'] = 0 },
-        ['tab minimize button'] = { ['rounding'] = 0 },
-        ['node maximize button'] = { ['rounding'] = 0 },
-        ['node minimize button'] = { ['rounding'] = 0 }
-    },
-    ['combo'] = {
-        ['rounding'] = 0,
-        ['button'] = { ['rounding'] = 0 }
-    }
-}
+local appliedStyle
 room:load("start")
 
 function love.load(arg)
@@ -253,8 +164,13 @@ function love.load(arg)
 end
 
 function love.update(dt)
+    -- 在窗口布局前替换全局样式，避免弹出侧栏正在使用的局部样式。
+    if appliedStyle ~= workspaceColors.style then
+        if appliedStyle then Nui:stylePop() end
+        Nui:stylePush(workspaceColors.widgetStyle())
+        appliedStyle = workspaceColors.style
+    end
     mouse.cursor = ''
-    cursor:pop()
     timer.update(dt)
     elapsed_time = elapsed_time + dt
 
@@ -285,16 +201,13 @@ function love.update(dt)
     AudioService:update(dt)
     BpmMeasureService:update()
     room("update", dt)
-
-    if mouse.cursor ~= '' then
-        cursor:set(mouse.cursor)
-    end
 end
 
 function love.draw()
     room("draw")
     messageBox:draw()
     Nui:draw()
+    cursor:apply(mouse.cursor)
 end
 
 -- 原生输入统一经过路由，主入口不再判断具体编辑控件。

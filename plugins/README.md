@@ -65,7 +65,7 @@ return {
 | `menu` | 选曲和选谱菜单 |
 | `edit` | 整个编辑场景 |
 | `edit/play` | 编辑区和轨道预览 |
-| `edit/demo` | 演示模式 |
+| `demo` 或 `edit/demo` | 全屏预览，两个路径指向同一容器 |
 | `edit/editTool` | 编辑工具栏 |
 | `edit/tabs` | 标签页管理器 |
 | `edit/sidebar` | 侧边栏 |
@@ -78,7 +78,7 @@ return {
 
 侧边栏现有的「操作历史」「均衡器」「takana」就是这种插件：分别位于 `plugins/operationHistory.lua`、`plugins/equalizer/init.lua`、`plugins/takana/init.lua`。它们在 `init(ctx)` 中把页面 group 加到 `edit/sidebar`，并把导航对象加到侧边栏首页的 `nil` group；在 `destroy(ctx)` 中移除。首页会在「设置」下方调用这些导航对象的 `Nui` 方法。导航对象可用层号调整顺序：目前操作历史为 10、均衡器为 20、takana 为 30。
 
-插件沿用目标容器的事件分发规则。例如 `edit/play` 的按键受鼠标区域检查影响，`edit/demo` 的更新和绘制仅在演示模式打开时执行。侧边栏的子 group 原本每帧都会收到 `update`，并非只分发给当前属性页；只想在某页运行时，要自行判断 `sidebar:room_type('event')`。
+插件沿用目标容器的事件分发规则。例如 `edit/play` 的按键受鼠标区域检查影响。进入全屏预览后，根场景只向 `demo` 分发该页的输入、更新和绘制，`edit` 及其工具栏、侧栏和编辑插件会暂停接收这些事件。返回编辑会保留原有标签页和选中状态。侧边栏的子 group 原本每帧都会收到 `update`，并非只分发给当前属性页；只想在某页运行时，要自行判断 `sidebar:room_type('event')`。
 
 注册到目标容器不会自动调用目标本身的 `load`，也不会自动切换场景。插件的 `init` 负责一次性初始化，`load` 跟随目标场景的加载转发。
 
@@ -122,7 +122,7 @@ edit:deleteGroup(panel)
 | 容器 | 子内容与层号 |
 |---|---|
 | `main` | 活动场景 0 |
-| `edit` | play 10、demo 20、editTool 30、tabs 40、sidebar 50 |
+| `edit` | play 10、editTool 30、tabs 40、sidebar 50。位置 20 保留旧的 `edit/demo` 查找路径 |
 | `menu` | select_music 10、select_chart 20、fft 30 |
 | `edit/play` | note 10、event 20、demoPlay 30、demoInEdit 40、denomPlay 50、demoNowX 60、slider 80、redo 90、alt 100、ctrl 110、hit 120、directEventEditing 130 |
 
@@ -282,6 +282,7 @@ local json = require('src.utils.dkjson')
 return {
     name = 'custom_chart_import',
     type = 'import',
+    extensions = {'dkchart'},
     layer = 100,
     review = function(ctx, request)
         -- 审核只能返回 true 才会接收；这里示范一种自定义后缀。
@@ -294,6 +295,8 @@ return {
     end,
 }
 ```
+
+`extensions` 是可选的扩展名列表。每一项只写英文字母或数字，省略点号。曲库「导入」会把这些后缀加入系统和内置文件选择器。拖入文件仍可触发未声明后缀的插件，最终是否接收文件由 `review` 决定。
 
 `review(ctx, request)` 通过后调用同一个插件的 `import(ctx, request)`。多个导入插件按 `layer` 从小到大审核，同层按注册顺序；第一个通过的负责处理。审核拒绝或异常会继续尝试下一插件；已经接收后的转换失败会报错，不当成成功，也不会再交给另一插件。
 

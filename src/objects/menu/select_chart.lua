@@ -1,56 +1,78 @@
-local select_chart = object:new('select_chart')
-local layout       = require 'config.layouts.menu' --菜单布局
-local colors       = require 'config.colors.menu' --菜单颜色
-local ChartService = require("src.services.chartService") --谱面数据服务
-function select_chart:draw()
-    love.graphics.setFont(FONT.normal)
-    local fontHeight = love.graphics.getFont():getHeight()
+local ui = require 'src.objects.workspace'
+local Audio = require 'src.services.audioService'
+local charts = object:new('select_chart')
+local box = require('config.layouts.menu').chartSelect
+local view = require 'src.objects.menu.view'
+local c = ui.colors
+local function tr(key) return i18n:get(key) end
+charts.first = 1
 
-    --谱面信息
-    love.graphics.setColor(colors.white_fade)
-    love.graphics.rectangle("fill", layout.chartSelect.x, layout.chartSelect.y - layout.chartSelect.chartH / 2,
-        layout.chartSelect.w, layout.chartSelect.h)
-
-    for i = 1, #menu.chartInfo.chart_name do
-        if i == menu.selectChartPos then
-            love.graphics.setColor(colors.white)
-        else
-            love.graphics.setColor(colors.white_half)
-        end
-        if not menu.chartInfo.chart_name[i].is_true_chart then love.graphics.setColor(colors.lred) end
-        love.graphics.printf('chart:' .. menu.chartInfo.chart_name[i].name, layout.chartSelect.x,
-            (menu.selectChartPos - i) * layout.chartSelect.chartH + layout.chartSelect.y - fontHeight / 2,
-            layout.chartSelect.w, "center")
-    end
-
-
-    love.graphics.setFont(FONT.normal)
+function charts:reveal()
+    local n, index = #menu.chartInfo.chart_name, menu.selectChartPos
+    self.first = math.max(1,index-box.rows+1,math.min(index,n-box.rows+1,self.first))
 end
 
-function select_chart:wheelmoved(x, y)
-    if math.intersect(mouse.x, mouse.x, layout.chartSelect.x, layout.chartSelect.x + layout.chartSelect.w) then
-        if y < 0 then
-            menu.selectChartPos = menu.selectChartPos + 1
-        else
-            menu.selectChartPos = menu.selectChartPos - 1
-        end
-
-        menu.selectChartPos = math.max(1, math.min(#menu.chartInfo.chart_name, menu.selectChartPos))
-
-        if menu.chartInfo.chart_name[menu.selectChartPos] then
-            menu.path = menu.chartInfo.chart_name[menu.selectChartPos].path
-            local info = love.filesystem.read(menu.path)
-            local is_true_chart = menu:check('chart', info)
-            if is_true_chart then
-                info = dkjson.decode(info)
-            else
-                log("chart file error")
-                menu.chartInfo.chart_name[menu.selectChartPos].is_true_chart = false
-                info = {}
-            end
-            ChartService:setChart(info)       --读取谱面（内部深拷贝并补默认字段）
-        end
-    end
+function charts:move(step)
+    local n = #menu.chartInfo.chart_name
+    local index = menu.selectChartPos + step
+    if index >= 1 and index <= n then menu:selectChart(index) end
 end
 
-return select_chart
+function charts:keypressed(key)
+    if key == 'left' then self:move(-1) elseif key == 'right' then self:move(1) end
+end
+
+function charts:wheelmoved(_,dy)
+    if ui.inside(box.x,box.y-100,box.w,box.rows*box.row+180) then self:move(dy < 0 and 1 or -1) end
+end
+
+function charts:draw()
+    local rows = menu.chartInfo.chart_name
+    local x,w = box.x,box.w
+    ui.box(c.edge,x,384,w,1)
+    ui.text(tr('charts'),x,419,c.text,FONT.title)
+    ui.text(#rows,x+100,420,c.dim)
+    ui.button(x+w-146,400,146,38,'plus',tr('new chart'),view.newChart)
+    ui.box(c.panel,x,448,w,36,12)
+    for _, col in ipairs({{64,'chart'}, {410,'chartor'}, {650,'BPM'}, {812,'note'}, {969,'event'}}) do
+        ui.text(tr(col[2]),x+col[1],466,c.muted,FONT.normal)
+    end
+    if #rows == 0 then ui.text(tr('Create a chart first'),x,610,c.muted,FONT.label,w,'center') end
+    for i = self.first,math.min(self.first+box.rows-1,#rows) do
+        local y = box.y + (i-self.first)*box.row
+        local row = rows[i]
+        local selected = i == menu.selectChartPos
+        local hot = ui.target(x,y,w,box.row,function(presses)
+            menu:selectChart(i)
+            if presses == 2 then view.open() end
+        end,row.file)
+        if hot or selected then
+            local fill = selected and (hot and c.selectedHover or c.selected) or c.panel
+            ui.box(fill,x,y+1,w,box.row-2,16)
+        end
+        if selected and c.style ~= 'material' then ui.box(c.accent,x,y+8,3,box.row-16) end
+        local color = not row.is_true_chart and c.red or selected and c.onSelected or c.text
+        ui.icon('chart',x+32,y+28,color,18)
+        ui.text(row.name,x+64,y+28,color,FONT.label,320)
+        if row.is_true_chart then
+            ui.text(row.chartor ~= '' and row.chartor or '—',x+410,y+28,c.muted,FONT.body,211)
+            ui.text(row.bpm,x+650,y+28,c.text,FONT.body,138)
+            ui.text(row.notes,x+812,y+28,c.text)
+            ui.text(row.events,x+969,y+28,c.text)
+        else
+            ui.text(tr('Error chart'),x+410,y+28,c.red)
+        end
+        if selected then ui.icon('check',x+w-28,y+28,c.accent,18) end
+    end
+    if #rows > box.rows then
+        local k = box.rows*box.row/#rows
+        ui.box(c.hover,x+w+6,box.y+(self.first-1)*k,4,k*box.rows,2)
+    end
+    local entry = rows[menu.selectChartPos]
+    ui.text(entry and entry.file or '',x,808,c.dim,FONT.body,550)
+    ui.button(1190,786,146,44,'delete',tr('delete chart'),entry and view.deleteChart,'danger')
+    local canOpen = entry and entry.is_true_chart and Audio:getSource()
+    ui.button(1350,786,200,44,'edit',tr('edit chart'),canOpen and view.open,'primary','Enter')
+end
+
+return charts

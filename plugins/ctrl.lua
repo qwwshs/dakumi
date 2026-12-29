@@ -18,6 +18,7 @@ local AudioService = require('src.services.audioService')
     - 删除所选（Ctrl+D）
 ]]
 
+local editState = require 'src.utils.editState'
 local ctrl = object:new('ctrl')
 local ChartService = require("src.services.chartService")
 local Note = require("src.objects.Note")
@@ -213,7 +214,7 @@ end
 
 --- 每帧更新：重置鼠标按下状态
 function ctrl:update(dt)
-    if not love.mouse.isDown(1) then
+    if not mouse.down then
         clipboard.mouse_start_pos.down = false
     end
 end
@@ -465,60 +466,43 @@ end
 -- 鼠标事件处理
 -- ============================================================
 
---- 鼠标按下：单选（右键）或开始框选（左键）
-function ctrl:mousepressed(x, y, button)
-    -- 标签条/拖动条区域不允许选择
-    if mouse.y < play.layout.y then return end
-
-    -- 右键单选
-    if love.mouse.isDown(2) then
-        local track_type
-        local istrack = track.track
-        local tabidx = nil
-        if tabs and not tabs:isSingle() then
-            -- 多标签页：解析鼠标所在窗口的轨道与标签页
-            local ti, lane = tabs:getLane(mouse.x, mouse.y)
-            if not lane then return end
-            local tab = tabs.list[ti]
-            if not tab.copy[lane] then return end
-            track_type = lane
-            istrack = tabs:getTabTrack(tab)
-            tabidx = ti
-            clipboard.tab.pos = 'tabs'
-        else
-            track_type = trackSequence:getType(mouse.x)
-            if not track_type then return end
-        end
-
-        if track_type == 'note' then
-            local note_idx = fNote:click(mouse.y, istrack)
-            if note_idx then
-                if self:copy_exist(ChartService:getNote(note_idx), "note") then
-                    self:copy_sub(ChartService:getNote(note_idx), "note")
-                else
-                    self:copy_add(ChartService:getNote(note_idx), "note", istrack, tabidx or 1)
-                end
-            end
-        else
-            local event_idx = fEvent:click(track_type, mouse.y, istrack)
-            if event_idx then
-                if self:copy_exist(ChartService:getEvent(event_idx), "event") then
-                    self:copy_sub(ChartService:getEvent(event_idx), "event")
-                else
-                    self:copy_add(ChartService:getEvent(event_idx), "event", istrack, tabidx or 1)
-                end
-            end
-        end
-        messageBox:add("add copy")
-
-        if #clipboard.tab.event > 0 then
-            sidebar:to('events')
-        end
+-- 仅在真正命中可选对象时修改选区。空白点击留给编辑区的右键菜单。
+local function selectAt(x, y)
+    local index, lane = tabs:getLane(x, y)
+    if not lane then return false end
+    local multi = not tabs:isSingle()
+    local tab = tabs.list[index]
+    if multi and not tab.copy[lane] then return false end
+    local trackId = multi and tabs:getTabTrack(tab) or track.track
+    local kind, item
+    if lane == 'note' then
+        local pos = fNote:click(y, trackId)
+        if not pos then return false end
+        kind, item = 'note', ChartService:getNote(pos)
+    else
+        local pos = fEvent:click(lane, y, trackId, true)
+        if not pos then return false end
+        kind, item = 'event', ChartService:getEvent(pos)
     end
+    if multi then clipboard.tab.pos = 'tabs' end
+    if clipboard:exist(item, kind) then
+        clipboard:sub(item, kind)
+        messageBox:add('deselected')
+    else
+        clipboard:add(item, kind, trackId, index)
+        messageBox:add('selected')
+    end
+    if #clipboard.tab.event > 0 then sidebar:to('events') end
+    return true
+end
 
-    -- 左键开始框选
-    if love.mouse.isDown(1) then
-        clipboard.mouse_start_pos = { x = mouse.x, y = mouse.y, down = true }
+function ctrl:mousepressed(x, y, button, istouch, presses, click)
+    if y < play.layout.y and (not tabs:isSingle() or y < tabs:previewTop()) then return end
+    if button == 2 then
+        if selectAt(x, y) and click then click.handled = true end
+    elseif button == 1 and y <= settings.judge_line_y then
+        if editState.demoCaptured and tabs:isSingle() and play:mouseInDemo() then return end
+        clipboard.mouse_start_pos = { x = x, y = y, down = true, shift = input('select') }
     end
 end
 
@@ -560,7 +544,7 @@ local function selectInPlayArea(min_x, max_x, min_y_beat, max_y_beat)
         if n:isHold() then
             isbeat2 = n:getBeat2Value()
         end
-        if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and local_track[n:getTrack()] then
+        if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and local_track[n:getTrack()] and clipboard:canBoxSelect(n) then
             clipboard.tab.note[#clipboard.tab.note + 1] = n
         end
         if isbeat > max_y_beat then break end
@@ -571,7 +555,7 @@ local function selectInPlayArea(min_x, max_x, min_y_beat, max_y_beat)
         local e = ChartService:getEvent(i)
         local isbeat = e:getBeatValue()
         local isbeat2 = e:getBeat2Value()
-        if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and local_track[e:getTrack()] then
+        if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and local_track[e:getTrack()] and clipboard:canBoxSelect(e) then
             clipboard.tab.event[#clipboard.tab.event + 1] = e
         end
         if e:getBeatValue() > max_y_beat then break end
@@ -590,7 +574,7 @@ local function selectInNoteTrack(min_y_beat, max_y_beat)
         if n:isHold() then
             isbeat2 = n:getBeat2Value()
         end
-        if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and track.track == n:getTrack() then
+        if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and track.track == n:getTrack() and clipboard:canBoxSelect(n) then
             clipboard.tab.note[#clipboard.tab.note + 1] = n
         end
         if isbeat > max_y_beat then break end
@@ -612,7 +596,7 @@ local function selectInEventTrack(x, start_x, min_y_beat, max_y_beat)
         if event_x_min and math.intersect(x, start_x, event_x_min, event_x_max) then
             local isbeat = e:getBeatValue()
             local isbeat2 = e:getBeat2Value()
-            if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and track.track == e:getTrack() then
+            if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and track.track == e:getTrack() and clipboard:canBoxSelect(e) then
                 clipboard.tab.event[#clipboard.tab.event + 1] = e
             end
         end
@@ -644,7 +628,7 @@ local function selectInTabs(selx1, selx2, min_y_beat, max_y_beat)
                             local isbeat = n:getBeatValue()
                             local isbeat2 = isbeat
                             if n:isHold() then isbeat2 = n:getBeat2Value() end
-                            if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and istrack == n:getTrack() then
+                            if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and istrack == n:getTrack() and clipboard:canBoxSelect(n) then
                                 ctrl:copy_add(n, 'note', istrack, ti)
                             end
                             if isbeat > max_y_beat then break end
@@ -657,7 +641,7 @@ local function selectInTabs(selx1, selx2, min_y_beat, max_y_beat)
                             local isbeat = e:getBeatValue()
                             local isbeat2 = e:getBeat2Value()
                             if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and istrack == e:getTrack() and
-                                (e:getType() == lane or e:getType() == 'event_group') then
+                                (e:getType() == lane or e:getType() == 'event_group') and clipboard:canBoxSelect(e) then
                                 ctrl:copy_add(e, 'event', istrack, ti)
                             end
                             if e:getBeatValue() > max_y_beat then break end
@@ -670,8 +654,15 @@ local function selectInTabs(selx1, selx2, min_y_beat, max_y_beat)
 end
 
 --- 鼠标释放：确认框选
-function ctrl:mousereleased(x, y)
-    if not (input('select') and love.mouse.isDown(1)) then
+function ctrl:mousereleased(x, y, button)
+    local start = clipboard.mouse_start_pos
+    if not start.down or (button and button ~= 1) then return end
+    local shift = input('select') or start.shift
+    start.down = false
+    if not shift and settings.selection_mode ~= 'release' then return end
+    -- 轻微手抖仍按单击处理，保留原选区。
+    if math.abs(x-start.x) < 5 and math.abs(y-start.y) < 5 then
+        if not button then start.down, start.shift = true, true end
         return
     end
     messageBox:add('select')
@@ -727,7 +718,7 @@ end
 function ctrl:wheelmoved(x, y)
     if not clipboard.mouse_start_pos.down then return end
     local temp = settings.contact_roller
-    if input('accelerate') then
+    if input('accelerate') or editState.fastScroll then
         temp = temp * 4
     end
     AudioService:pause()
@@ -847,16 +838,14 @@ end
 --- 键盘事件主入口
 function ctrl:keypressed(key)
     -- Shift + 鼠标按下时确认框选
-    if input('select') and mouse.down then
+    if input('select') and mouse.down and clipboard.mouse_start_pos.down then
         self:mousereleased(mouse.x, mouse.y)
     end
 
     -- Escape 取消框选
     if key == 'escape' then
-        clipboard.tab = table.copy(clipboard.meta)
+        clipboard:clearSelection()
     end
-
-    if not iskeyboard.ctrl then return end
 
     if input('copy') then
         handleCopy()

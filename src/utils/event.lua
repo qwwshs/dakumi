@@ -474,11 +474,14 @@ end
 -- @tparam string eventType 事件类型
 -- @tparam number pos 屏幕 Y 坐标
 -- @tparam number|nil trackId 指定轨道（默认 track.track）
+-- @tparam boolean|nil keepOnMiss 右键空白处只打开菜单，保留原来的属性页
 -- @treturn number|nil 事件索引
-function event:click(eventType, pos, trackId)
-    sidebar:to(ChartService:isEditingEventGroup() and 'event groups' or 'nil')
-    local idx, foundEvent = findEventInRange(eventType, pos, trackId)
+function event:click(eventType, pos, trackId, keepOnMiss)
+    local page = ChartService:isEditingEventGroup() and 'event groups' or 'nil'
+    if not keepOnMiss then sidebar:to(page) end
+    local idx = findEventInRange(eventType, pos, trackId)
     if idx then
+        if keepOnMiss then sidebar:to(page) end
         sidebar.displayed_content = "event" .. idx
         sidebar:to("event", idx)
         event:cleanUp()
@@ -494,6 +497,7 @@ function event:delete(eventType, pos, trackId)
     sidebar:to(ChartService:isEditingEventGroup() and 'event groups' or 'nil')
     local _, foundEvent = findEventInRange(eventType, pos, trackId)
     if foundEvent then
+        require('src.utils.clipboard'):sub(foundEvent, 'event')
         ChartService:delete(foundEvent, 'history.delete_' .. foundEvent:getType() .. '_event')
     end
 end

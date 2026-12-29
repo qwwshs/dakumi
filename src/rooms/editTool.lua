@@ -66,103 +66,34 @@ function editTool:load()
     if not content then self:saveData() end
 end
 
+local toolbar = require 'src.objects.editTool.toolbar'
+
 function editTool:update(dt)
-    self('update',dt)
-    
-    if demo.open then return end
-    if Nui:windowBegin('editTool', self.layout.x, self.layout.y, self.layout.w, self.layout.h,'border') then
-        Nui:stylePush({ ['window'] = { ['group padding'] = { x = 4, y = 10 } } })
-        Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-        for _,obj in ipairs(editTool.objects) do
-            if obj.type == 'button' then
-                goto button
-            elseif obj.type == 'switch' then
-                goto switch
-            elseif obj.type == 'custom' then
-                goto custom
-            else
-                goto ed
-            end
-
-            ::button::
-            do
-                local pressed
-                if obj.img and obj.text == '' then
-                    pressed = ui:imageButton(obj.img)
-                else
-                    pressed = Nui:button(i18n:get(obj.text), obj.img)
-                end
-                if pressed then obj:click() end
-            end
-            goto ed
-
-            ::switch::
-            Nui:checkbox(i18n:get(obj.text), obj)
-            goto ed
-            ::custom::
-            obj:Nui(dt)
-            goto ed
-            ::ed::
-        end
-
-        Nui:stylePop()
-        Nui:windowEnd()
-    end
-
+    self('update', dt)
+    toolbar.update(self)
 end
 
 function editTool:draw()
-    if demo.open then
-        return
-    end
-
     self('draw')
-
-
+    toolbar.draw(self)
 end
 
 function editTool:keypressed(key)
-    if demo.open then
-        return
-    end
     if tabs and tabs:isRenaming() then return end --标签页重命名时屏蔽快捷键
     if mouse.x >= self.layout.x + self.layout.w then return end
     self('keypressed',key)
-
-
-end
-
-function editTool:mousepressed( x, y, button, istouch, presses )
-    if demo.open then
-        return
-    end
-    self('mousepressed', x, y, button, istouch, presses )
 end
 
 function editTool:textinput(input)
-    if demo.open then
-        return
-    end
     if tabs and tabs:isRenaming() then return end --标签页重命名时文本只交给输入框
     self('textinput',input)
 end
 
-function editTool:mousereleased( x, y, button, istouch, presses )
-    if demo.open then
-        return
-    end
-    
-    self('mousereleased', x, y, button, istouch, presses )
-end
-
 function editTool:wheelmoved(x, y)
-    if demo.open then
-        return
-    end
     if math.intersect(mouse.x,mouse.x,self.layout.x,self.layout.x + self.layout.w) and math.intersect(mouse.y,mouse.y,self.layout.y,self.layout.y + self.layout.h) then
         self("wheelmovedInEditTool",x, y)
     end
-    if math.intersect(mouse.x,mouse.x,play.layout.x,play.layout.x + play.layout.w) and math.intersect(mouse.y,mouse.y,play.layout.y,play.layout.y + play.layout.h) then 
+    if play:mouseInPlay() then
         self("wheelmovedInPlay",x, y) --有些控件需要更新play的属性
      end
 

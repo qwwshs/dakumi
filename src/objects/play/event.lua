@@ -28,14 +28,14 @@ function eventEdit:keypressed(key)
     if (isEdit or isGroup) and trackSequence:getType(mouse.x) ~= 'note' and table.find(trackSequence,trackSequence:getType(mouse.x)) then
        fEvent:place(isGroup and 'event_group' or trackSequence:getType(mouse.x),mouse.y)
         messageBox:add("event " .. trackSequence:getType(mouse.x) .. " place")
-    elseif isDelete and trackSequence:getType(mouse.x) then -- x delete
+    elseif isDelete and trackSequence:getType(mouse.x) and trackSequence:getType(mouse.x) ~= 'note' then -- x delete
             fEvent:delete(trackSequence:getType(mouse.x),mouse.y)
             messageBox:add("event " .. trackSequence:getType(mouse.x) .. " delete")
     end
 end
 
-function eventEdit:mousepressed(x,y)
-    if mouse.y < self.layout.y then
+function eventEdit:mousepressed(x,y,button)
+    if button ~= 1 or mouse.y < self.layout.y then
         return
     end
     if tabs and not tabs:isSingle() then

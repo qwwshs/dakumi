@@ -27,7 +27,7 @@ function Ruler:wheelmoved(_, y)
     if not settings or settings.spectrogram ~= 1 or settings.spectrogram_ruler == 0 or rulerFrame ~= elapsed_time then return false end
     for _, r in ipairs(bounds) do
         if mouse.x >= r.x and mouse.x < r.x + r.w and mouse.y >= r.y and mouse.y < r.y + r.h then
-            local pan = love.keyboard.isDown('lshift', 'rshift')
+            local pan = love.keyboard.isDown('lshift', 'rshift') or (love.mouse and love.mouse.isDown(2))
             self:zoom(pan and 1 or 1.25 ^ y, clamp((mouse.x - r.axisX) / r.axisWidth, 0, 1), pan and -y * 0.15 or 0)
             return true
         end

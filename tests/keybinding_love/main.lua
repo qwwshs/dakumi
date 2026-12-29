@@ -46,6 +46,16 @@ local function run()
     iskeyboard.shift, iskeyboard.lshift = true, true
     iskeyboard.x = true
     assert(input('copy'), 'new combination did not take effect')
+    -- 菜单只激活目标动作，嵌套调用和异常结束均恢复真实键盘。
+    input:runAction('play', function()
+        assert(input('play') and not input('copy'))
+        local ok = pcall(input.runAction, input, 'undo', function()
+            assert(input('undo') and not input('play'))
+            error('stop')
+        end)
+        assert(not ok and input('play'))
+    end)
+    assert(input('copy') and not input('play') and #writes == 1)
     iskeyboard.c = true
     assert(not input('copy'), 'extra pressed key matched shortcut')
     iskeyboard.c = false
