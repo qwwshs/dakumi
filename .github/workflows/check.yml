@@ -2,6 +2,8 @@ name: 检查与回归
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+env:
+  PYTHONUTF8: "1"
 jobs:
   check:
     runs-on: ubuntu-24.04
@@ -48,10 +50,16 @@ jobs:
           New-Item -ItemType Directory -Path .zcode/runtime -Force | Out-Null
           Invoke-WebRequest -Uri https://github.com/love2d/love/releases/download/11.4/love-11.4-win64.zip -OutFile .zcode/runtime/love.zip
           Expand-Archive -LiteralPath .zcode/runtime/love.zip -DestinationPath .zcode/runtime
+      - name: 为无显示器的测试机提供软件 OpenGL
+        run: ./scripts/build/mesa.ps1 .zcode/runtime/love-11.4-win64
       - name: 原生 Nuklear 编辑输入回归
         shell: pwsh
         run: |
           $runtime = Join-Path $PWD '.zcode/runtime/love-11.4-win64'
           python tests/review_dakumi.py --love "$runtime/lovec.exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python scripts/run_tests.py --lua-library "$runtime/lua51.dll" --love "$runtime/love.exe" --ui
+          python scripts/run_tests.py --lua-library "$runtime/lua51.dll" --love "$runtime/lovec.exe" --ui
+          if ($LASTEXITCODE) {
+            if (Test-Path .zcode/editor_input_love.txt) { Get-Content .zcode/editor_input_love.txt }
+            exit $LASTEXITCODE
+          }

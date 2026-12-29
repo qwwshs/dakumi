@@ -5,8 +5,7 @@ require 'love.image'
 require 'love.data'
 local fs=love.filesystem
 local ffi=require 'ffi'
-require 'src.video.runtime'
-local lib=ffi.load('dakumi_video')
+local lib=require('src.video.runtime').library()
 local config,duration,music,hits,rate,queue,done=...
 local task=config.id
 local function encode()

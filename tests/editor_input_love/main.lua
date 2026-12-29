@@ -72,8 +72,11 @@ function love.load()
     AudioService:seek(3)
     room:to('edit')
 end
+-- 隐藏窗口可能大于 CI 桌面，系统光标会被裁剪到屏幕边缘。
+local pointerX, pointerY = 0, 0
+function love.mouse.getPosition() return pointerX, pointerY end
 local function point(x, y)
-    love.mouse.setPosition(x, y)
+    pointerX, pointerY = x, y
     love.mousemoved(x, y, 0, 0, false)
 end
 local function pointTool(name)

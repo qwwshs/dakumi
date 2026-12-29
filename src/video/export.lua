@@ -2,7 +2,8 @@ local fs=love and love.filesystem
 local json=require 'src.utils.dkjson'
 local Audio=require 'src.services.audioService'
 local Chart=require 'src.services.chartService'
-local M={status='缺少 FFmpeg 时会自动下载并校验。'}
+local M={status=love.system.getOS()=='Windows' and '缺少 FFmpeg 时会自动下载并校验。'
+    or '发行包已内置 FFmpeg 编码库。'}
 local job,elapsed
 function M.running() return job~=nil end
 function M.cancel(wait)
@@ -25,7 +26,8 @@ local function executable()
     return ffi.string(buffer,size)
 end
 local function start(w,h,fps,encoder,hits)
-    assert(love.system.getOS()=='Windows','目前仅支持 Windows')
+    local osName=love.system.getOS()
+    assert(osName=='Windows' or osName=='Linux' or osName=='OS X','仅支持桌面平台')
     for _,v in ipairs({w or 0,h or 0}) do
         assert(v>=64 and v<=8192 and v%2==0,'宽高须为 64 至 8192 的偶数')
     end
@@ -42,7 +44,7 @@ local function start(w,h,fps,encoder,hits)
     end
     local directory=nativefs.getWorkingDirectory():gsub('\\','/')..'/'..relative
     assert(fs.createDirectory(id))
-    local exe=executable()
+    local exe=osName=='Windows' and executable() or false
     M.directory=directory
     local config={width=w,height=h,fps=fps,encoder=encoder,hits=hits,scale=denom.scale,
         music=music,background=menu.bgPath,settings=settings,offset=Chart:getOffset(),
@@ -52,6 +54,11 @@ local function start(w,h,fps,encoder,hits)
     local thread=love.thread.newThread([[
         require 'love.filesystem'
         local exe,source,task,stop,result=...
+        if not exe then
+            local ok,err=pcall(require('src.video.posix'),source,task,stop)
+            result:push(ok and 'ok' or tostring(err))
+            return
+        end
         local launch='"'..exe..'" '
         if source then launch=launch..'"'..source..'" ' end
         local env='DAKUMI_VIDEO_JOB='..task..'\0SDL_VIDEO_WINDOW_POS=-32000,-32000'

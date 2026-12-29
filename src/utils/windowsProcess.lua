@@ -70,5 +70,5 @@ return function(command,cancel,exe,variables)
     kernel.GetExitCodeProcess(process.process,code)
     kernel.CloseHandle(job); kernel.CloseHandle(process.process)
     if cancelled then error('已取消') end
-    assert(code[0]==0,'后台进程失败，请查看任务日志')
+    assert(code[0]==0,('后台进程退出码 0x%08X'):format(tonumber(code[0])))
 end
