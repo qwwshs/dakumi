@@ -12,6 +12,7 @@ local function fit(w,h)
     info.y=right[2].y
     local charts=right[6]
     return {
+        headerColumns={-1,117,5,111,17,1,19,150,12,158,26},buttonY=16,buttonH=40,
         header=rows[1].h,status=rows[3].y,rail=rail,
         search={x=24,y=left[2].y,w=rail-48,h=left[2].h},
         musicSelect={x=16,y=left[4].y,w=rail-32,row=53,rows=math.max(1,math.floor(left[4].h/53))},

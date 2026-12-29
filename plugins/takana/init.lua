@@ -107,7 +107,7 @@ local function generateTakanaChart(frames)
         for j = 1, ChartService:getNoteCount() do
             local isnote = ChartService:getNote(j)
             if isnote:getTrack() == istrack then
-                local note_x, note_w = fEvent:get(isnote:getTrack(), isnote:getBeatValue())
+                local _, note_w = fEvent:get(isnote:getTrack(), isnote:getBeatValue())
                 local isDummy = (note_w == 0 or isnote:isFakeNote())
 
                 local takana_note = {
@@ -256,7 +256,7 @@ function Gtakana:Nui()
     if ctx.ui:button(ctx.i18n:get('do')) then
         -- 生成所有数据
         local takana = generateTakanaChart(self.frames)
-        local songinfo, level, name = generateSongInfo()
+        local songinfo, _, name = generateSongInfo()
         local preference = generatePreference()
 
         -- 确定导出路径

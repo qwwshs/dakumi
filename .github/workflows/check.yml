@@ -24,6 +24,7 @@ jobs:
         run: |
           python3 scripts/run_tests.py --syntax
           python3 scripts/check_boundaries.py
+          luacheck main.lua plugins src/services src/objects src/rooms src/models src/utils/{event,note,save,chartRecorder}.lua --only 211 231
           luacheck src/utils/autoSaveRetention.lua src/services/spectrogramConfig.lua src/services/keyCapture.lua src/services/noteSkin.lua src/utils/timeOffset.lua
       - name: 独立回归与 LÖVE 集成测试
         run: xvfb-run -a python3 scripts/run_tests.py --integration --love "$PWD/.zcode/runtime/squashfs-root/AppRun"
@@ -51,4 +52,6 @@ jobs:
         shell: pwsh
         run: |
           $runtime = Join-Path $PWD '.zcode/runtime/love-11.4-win64'
+          python tests/review_dakumi.py --love "$runtime/lovec.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python scripts/run_tests.py --lua-library "$runtime/lua51.dll" --love "$runtime/love.exe" --ui

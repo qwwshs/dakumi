@@ -80,14 +80,14 @@ function GtrackEdit:Nui()
     S.row(self.layout.uiH, self.layout.cols)
     S.label(i18n:get('parent'))
     ui:edit('field', self.parentTrack)
-    
+
     S.row(self.layout.uiH, self.layout.cols)
     widgets.checkbox(i18n:get('Scale with parent'), self.scale_with_parent)
 
     S.row(self.layout.uiH, self.layout.cols)
     S.label(i18n:get('zindex'))
     ui:edit('field', self.zindex)
-    
+
     S.row(self.layout.uiH, self.layout.cols)
     S.label(i18n:get('boundary_type'))
     selectBox.value(self.boundary_type, self.boundary_type.items)
@@ -134,13 +134,13 @@ function GtrackEdit:NuiNext()
             ChartService:setTrackField(istrack, field, value)
         end
     end
-    
+
     if self.w0thenShow.value then
         ChartService:setTrackField(istrack, 'w0thenShow', 1)
     else
         ChartService:setTrackField(istrack, 'w0thenShow', 0)
     end
- 
+
     if self.scale_with_parent.value then
         ChartService:setTrackField(istrack, 'scale_with_parent', 1)
     else

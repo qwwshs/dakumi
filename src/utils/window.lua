@@ -18,7 +18,7 @@ function window:new(groupOrRoom,x,y,w,h)
         --根据_window_now与_window调整坐标 并返回新的鼠标坐标
         local scaleX = self._window.w / self._window_now.w
         local scaleY = self._window.h / self._window_now.h
-        if isdraw then    
+        if isdraw then
             love.graphics.push()
             love.graphics.translate(-self._window_now.x * scaleX, -self._window_now.y * scaleY)
             love.graphics.scale(scaleX, scaleY)

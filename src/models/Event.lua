@@ -156,13 +156,13 @@ function Event:toTable()
     local d = self._data
     return {
         time_offset = d.time_offset,
-        beat  = d.beat,
-        beat2 = d.beat2,
+        beat  = table.copy(d.beat),
+        beat2 = table.copy(d.beat2),
         track = d.track,
         type  = d.type,
         from  = d.from,
         to    = d.to,
-        trans = d.trans,
+        trans = table.copy(d.trans),
         event_group = d.event_group,
         flip_horizontally = d.flip_horizontally,
         flip_vertically = d.flip_vertically,

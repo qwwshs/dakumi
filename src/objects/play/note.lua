@@ -19,23 +19,21 @@ function noteEdit:keypressed(key)
             return
         end
     end
+    if input('placeNote') or input('placeWipe') or input('placeHold') or input('delete') then
+        sidebar:to('nil')
+    end
     if input('placeNote') then -- note
         fNote:place("note", mouse.y, istrack)
         messageBox:add("note place")
-        sidebar.displayed_content = 'nil'
     elseif input('placeWipe') then --wipe
         fNote:place("wipe", mouse.y, istrack)
         messageBox:add("wipe place")
-        sidebar.displayed_content = 'nil'
     elseif input('placeHold') then --hold
-        hold_place = not hold_place
         fNote:place("hold", mouse.y, istrack)
         messageBox:add("hold place")
-        sidebar.displayed_content = 'nil'
     elseif input('delete') then --delete
         fNote:delete(mouse.y, istrack)
         messageBox:add("note delete")
-        sidebar.displayed_content = 'nil'
     end
 end
 

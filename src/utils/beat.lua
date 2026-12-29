@@ -17,8 +17,8 @@ beat = object:new('beat')
 function beat:toBeat(bpm, nowtime) --时间转换为beat
     local usetime = 0
 
-    if #bpm == 1 then  
-        return bpm[1].bpm / 60 * nowtime 
+    if #bpm == 1 then
+        return bpm[1].bpm / 60 * nowtime
     end
 
     for i = 1, #bpm - 1 do
@@ -27,9 +27,9 @@ function beat:toBeat(bpm, nowtime) --时间转换为beat
         local beat_diff = beat_end - beat_start --beat差值
         local bpm_start = bpm[i].bpm
         local bpm_end = bpm[i + 1].bpm
-        
+
         local temp_nowtime = 0
-        
+
         if bpm[i].linear_ramp == 1 then -- 线性渐变
             if beat_diff == 0 then
                 -- 如果beat差为0，瞬间切换
@@ -83,31 +83,31 @@ end
 -- @tparam number|table isbeat beat 值（数字或 {整数, 分子, 分母} 表）
 -- @treturn number 时间（秒）
 function beat:toTime(bpm, isbeat)
-    if type(isbeat) == "table" then 
-        isbeat = beat:get(isbeat) 
+    if type(isbeat) == "table" then
+        isbeat = beat:get(isbeat)
     end
-    
+
     local function thetime(thebeat, bpm)
         return thebeat / bpm * 60
     end
-    
+
     -- 单一 BPM 或第一段之前按起始速度换算；第一段渐变必须进入积分计算。
     if #bpm == 1 or isbeat <= beat:get(bpm[1].beat) then
         return thetime(isbeat, bpm[1].bpm)
     end
-    
+
     local usebeat = 0  -- 累计beat
     local total_time = 0  -- 累计时间
-    
+
     for i = 1, #bpm - 1 do
         local beat_start = beat:get(bpm[i].beat)
         local beat_end = beat:get(bpm[i + 1].beat)
         local beat_diff = beat_end - beat_start
         local bpm_start = bpm[i].bpm
         local bpm_end = bpm[i + 1].bpm
-        
+
         local segment_time = 0
-        
+
         if bpm[i].linear_ramp == 1 then -- 线性渐变
             if beat_diff == 0 then
                 -- beat差为0，瞬间切换
@@ -122,9 +122,9 @@ function beat:toTime(bpm, isbeat)
         else -- 突变 (linear_ramp == 0)
             segment_time = beat_diff / bpm_start * 60
         end
-        
+
         local temp_beat = usebeat + beat_diff
-        
+
         -- 检查目标beat是否在当前段内
         if isbeat <= temp_beat then
             -- 在当前段内，计算具体时间
@@ -151,12 +151,12 @@ function beat:toTime(bpm, isbeat)
                 return total_time + thetime(isbeat - usebeat, bpm_start)
             end
         end
-        
+
         -- 否则累加，进入下一段
         usebeat = temp_beat
         total_time = total_time + segment_time
     end
-    
+
     -- 大于最后一个BPM段
     return total_time + thetime(isbeat - beat:get(bpm[#bpm].beat), bpm[#bpm].bpm)
 end

@@ -26,6 +26,12 @@ return function(ChartService, state, internal, dependencies)
         return typeName == 'note' or typeName == 'hold' or typeName == 'wipe'
     end
 
+    function ChartService:isEntityType(kind, name)
+        if kind == 'note' then return internal.isNoteType(name) end
+        if kind == 'effect' then return self:isEffectType(name) end
+        return internal.isEventType(name)
+    end
+
     --- 优先按对象引用查找，兼容原有按内容相等的调用。
     function internal.findItemIndex(list, item)
         for i = 1, #list do
@@ -66,9 +72,9 @@ return function(ChartService, state, internal, dependencies)
 
     --- 从 extra_chart 删除事件（内部方法）
     -- @tparam Event event 事件对象
-    function internal.removeEventFromIndex(event)
-        local trackId = event:getTrack()
-        local eventType = event:getType()
+    function internal.removeEventFromIndex(event, trackId, eventType)
+        trackId = trackId or event:getTrack()
+        eventType = eventType or event:getType()
         if not state.extra_chart.track[trackId] then return end
         local list = state.extra_chart.track[trackId][eventType]
         if not list then return end
@@ -78,8 +84,8 @@ return function(ChartService, state, internal, dependencies)
 
     --- 从 extra_chart 删除音符（内部方法）
     -- @tparam Note note 音符对象
-    function internal.removeNoteFromIndex(note)
-        local trackId = note:getTrack()
+    function internal.removeNoteFromIndex(note, trackId)
+        trackId = trackId or note:getTrack()
         if not state.extra_chart.track[trackId] then return end
         local list = state.extra_chart.track[trackId].note
         if not list then return end
@@ -90,6 +96,24 @@ return function(ChartService, state, internal, dependencies)
     -- ============================================================
     -- 谱面列表读取
     -- ============================================================
+
+    -- 登记实体改动排序键时同步更新分轨索引。
+    recorder.setIndexHandler(function(entity, trackId, kind)
+        local moved = trackId ~= entity:getTrack() or kind ~= entity:getType()
+        if internal.isEventType(kind) then
+            if moved then
+                internal.removeEventFromIndex(entity, trackId, kind)
+                internal.addEventToIndex(entity)
+            end
+            ChartService:sortEvents()
+        else
+            if moved then
+                internal.removeNoteFromIndex(entity, trackId)
+                internal.addNoteToIndex(entity)
+            end
+            ChartService:sortNotes()
+        end
+    end)
 
     --- 获取音符数量
     -- @treturn number 音符数

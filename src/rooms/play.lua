@@ -208,7 +208,6 @@ function play:editAt(x, y, index, lane, placing)
     end
     fNote:holdCleanUp()
     fEvent:cleanUp()
-    hold_place = false
     return true
 end
 

@@ -11,6 +11,7 @@ local file_extension = {
 }
 menu                 = room:new('menu')
 menu.color           = colors
+importer.onBackground = function(image) menu.chartInfo.bg = image end
 room:addRoom(menu, 0)
 
 
@@ -52,7 +53,7 @@ local function readChart(path)
         if err or type(value) ~= 'table' or source:sub(pos):find('%S') then return end
         if value.bpm_list and value.bpm_list[1] and type(value.bpm_list[1]) ~= 'table' then return end
         if value.offset ~= nil and type(value.offset) ~= 'number' then return end
-        table.fill(value,meta_chart.__index)
+        ChartService:fillDefaults(value)
         return value
     end)
     if ok then return data end
@@ -244,7 +245,7 @@ function menu:filedropped(file) -- 文件拖入
         while nativefs.getInfo(PATH.usersPath.chart..song) do song = song..'_' end
         dir = PATH.usersPath.chart..song..'/'
         local data = {}
-        table.fill(data, meta_chart.__index)
+        ChartService:fillDefaults(data)
         selected = dir..'chart.json'
         if not nativefs.createDirectory(dir) then return messageBox:add('import_failed') end
         if not nativefs.write(dir..name, content) or not nativefs.write(selected, dkjson.encode(data)) then

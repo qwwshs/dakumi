@@ -24,9 +24,8 @@ Gevent.groupNameV = {value = ''}
 Gevent.groupChoice = {value = 1}
 Gevent.flipH = {value = false}
 Gevent.flipV = {value = false}
-local Incoming_event --传入的事件 
+local Incoming_event --传入的事件
 local Incoming_event_before_arrival  --传入的事件 传入前
-local Incoming_event_index --传入的事件索引
 
 -- 手填坐标和预设使用同一解析规则，允许直观编辑添加额外控制点。
 local function parsePoints(text)
@@ -55,7 +54,6 @@ local function loadTransition(self,v)
 end
 
 function Gevent:to(event_index)
-    Incoming_event_index = event_index
     local v = ChartService:getEvent(event_index)
     if not v then log("Sidebar group event not found! event index: "..event_index) log(v) sidebar:to("nil") return end
     self.timeOffsetV:load(v)
@@ -144,7 +142,7 @@ function Gevent:Nui()
         widgets.checkbox(i18n:get('event_group.flip_v'), self.flipV)
         return
     end
-    
+
     S.row(self.layout.uiH, self.layout.trans.cols)
     S.label(i18n:get("trans_type"))
     if selectBox.value(self.transType,{'bezier','easings',i18n:get('custom_trans.title')}) then

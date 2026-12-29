@@ -10,11 +10,15 @@ function alt:keypressed(key)
     local note_or_event_index = sidebar.incoming[1]
     if input('dragHead') then --拖头
         if is_note then
-            local isnote = ChartService:getNote(note_or_event_index):copy()
+            local original = ChartService:getNote(note_or_event_index)
+            local isnote = original:copy()
             isnote:setBeat(TimeOffset.baseBeat(beat:toNearby(CoordinateService:yToBeat(mouse.y)), isnote:getTimeOffset()))
+            if isnote:isHold() and isnote:getBeatValue() >= isnote:getBeat2Value() then
+                return messageBox:add('illegal operation')
+            end
             ChartService:push()
+            ChartService:delete(original)
             ChartService:add(isnote)
-            ChartService:delete(ChartService:getNote(note_or_event_index))
             ChartService:pop('history.move_note_start')
             sidebar:to("nil")
         end
@@ -39,11 +43,15 @@ function alt:keypressed(key)
             if beat:get(beat:toNearby(CoordinateService:yToBeat(mouse.y))) <= ChartService:getNote(note_or_event_index):getBeatValue() then
                 return
             end
-            local isnote = ChartService:getNote(note_or_event_index):copy()
+            local original = ChartService:getNote(note_or_event_index)
+            local isnote = original:copy()
             isnote:setBeat2(TimeOffset.baseBeat(beat:toNearby(CoordinateService:yToBeat(mouse.y)), isnote:getTimeOffset()))
+            if isnote:isHold() and isnote:getBeatValue() >= isnote:getBeat2Value() then
+                return messageBox:add('illegal operation')
+            end
             ChartService:push()
+            ChartService:delete(original)
             ChartService:add(isnote)
-            ChartService:delete(ChartService:getNote(note_or_event_index))
             ChartService:pop('history.move_hold_end')
 
             sidebar:to("nil")

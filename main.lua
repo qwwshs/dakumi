@@ -236,6 +236,9 @@ for _, method in ipairs({'keypressed', 'keyreleased', 'wheelmoved', 'mousepresse
 end
 
 function love.quit()
+    if room.__type == 'edit' or room.__type == 'demo' then
+        if not editTool:getObject('save'):confirmQuit() then return true end
+    end
     room("quit")
     AudioService:unload()
 end
@@ -258,14 +261,14 @@ end
 function love.run()
     love.load(love.arg.parseGameArguments(arg), arg)
 
-    -- We don't want the first frame's dt to include time taken by love.load.
+    -- 首帧计时排除加载耗时。
     love.timer.step()
 
     local dt = 0
 
-    -- Main loop time.
+    -- 主循环
     return function()
-        -- Process events.
+        -- 处理事件
         love.event.pump()
         for name, a, b, c, d, e, f in love.event.poll() do
             if name == "quit" then
@@ -276,17 +279,15 @@ function love.run()
             love.handlers[name](a, b, c, d, e, f)
         end
 
-        -- Update dt, as we'll be passing it to update
+        -- 计算帧间隔
         dt = love.timer.step()
 
-        -- Call update and draw
+        -- 更新和绘制
         Nui:frameBegin()
-        love.update(dt) -- will pass 0 if love.timer is disabled
+        love.update(dt) -- 未启用计时器时传入零
         Nui:frameEnd()
         if love.graphics.isActive() then
-            -- A scissor and transform persist across frames in this custom
-            -- run loop. Reset them before clearing, otherwise the letterbox
-            -- area retains old frames and visibly flickers while resizing.
+            -- 清屏前重置裁剪和变换，避免缩放时黑边残留上一帧。
             love.graphics.origin()
             love.graphics.setScissor()
             love.graphics.clear(love.graphics.getBackgroundColor())
@@ -313,8 +314,13 @@ local function error_printer(msg, layer)
 end
 
 function love.errorhandler(msg)
-    if type(ChartService) == 'table' then pcall(function() ChartService:save("chart.json") end) end
-    love.system.openURL(love.filesystem.getRealDirectory("chart"))
+    local backedUp = false
+    if room and (room.__type == 'edit' or room.__type == 'demo') and ChartService then
+        local ok, saved = pcall(function()
+            return ChartService:getPath() and ChartService:save('chart.json.auto')
+        end)
+        backedUp = ok and saved
+    end
     msg = tostring(msg)
     if type(log) == 'function' then log("error:" .. msg) end
     error_printer(msg, 2)
@@ -330,7 +336,7 @@ function love.errorhandler(msg)
         end
     end
 
-    -- Reset state.
+    -- 重置状态
     if love.mouse then
         love.mouse.setVisible(true)
         love.mouse.setGrabbed(false)
@@ -340,7 +346,7 @@ function love.errorhandler(msg)
         end
     end
     if love.joystick then
-        -- Stop all joystick vibrations.
+        -- 停止手柄振动
         for i, v in ipairs(love.joystick.getJoysticks()) do
             v:setVibration()
         end
@@ -348,7 +354,7 @@ function love.errorhandler(msg)
     if love.audio then love.audio.stop() end
 
     love.graphics.reset()
-    local font = love.graphics.setNewFont(14)
+    love.graphics.setNewFont(14)
 
     love.graphics.setColor(1, 1, 1)
 
@@ -401,7 +407,7 @@ function love.errorhandler(msg)
 
     if love.system then
         p = p .. "\n\nPress Ctrl+C or tap to copy this error"
-        p = p .. "\n\nDon‘t worry,your chart has been saved"
+        if backedUp then p = p .. "\n\n" .. i18n:get('auto_save') end
         p = p .. "\n\nPlease provide error feedback to the software developer as mush as possible"
         p = p .. "\n\nPress Ctrl+g go to github"
     end

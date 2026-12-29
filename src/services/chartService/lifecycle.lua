@@ -6,6 +6,18 @@ return function(ChartService, state, internal, dependencies)
     local eventBus = dependencies.eventBus
     local recorder = dependencies.recorder
 
+    function ChartService:bindPath(path) state.path = path end
+    function ChartService:getPath() return state.path end
+
+    function ChartService:fillDefaults(data)
+        -- 旧 Malody 谱面的 jump 原本按毫秒解释，补字段时保留其行为。
+        data.preference = data.preference or {}
+        if data.preference.jump_unit == nil then
+            data.preference.jump_unit = data.preference.motion_mode == 'malody' and 'ms' or 'beat'
+        end
+        table.fill(data, meta_chart.__index)
+    end
+
     --- 替换整张谱面数据（菜单选谱/导入旧格式时调用）
     -- 深拷贝数据并补齐默认字段，同时清空旧索引（由 load() 重建）
     -- @tparam table data 谱面数据表
@@ -15,12 +27,8 @@ return function(ChartService, state, internal, dependencies)
             if not ok then return false end
         end
         state.chart = table.copy(data or {})
-        -- 旧 Malody 谱面的 jump 原本按毫秒解释，补字段时保留其行为。
-        state.chart.preference = state.chart.preference or {}
-        if state.chart.preference.jump_unit == nil then
-            state.chart.preference.jump_unit = state.chart.preference.motion_mode == 'malody' and 'ms' or 'beat'
-        end
-        table.fill(state.chart, meta_chart.__index)
+        state.path = nil
+        self:fillDefaults(state.chart)
         if type(state.chart.custom_trans)~='table' then state.chart.custom_trans={} end
         if type(state.chart.event_groups) ~= 'table' then state.chart.event_groups = {} end
         state.eventGroupsRevision = state.eventGroupsRevision + 1
@@ -35,12 +43,10 @@ return function(ChartService, state, internal, dependencies)
     -- 修复旧版本数据格式，填充缺失字段
     function ChartService:update()
         -- 修复旧版本的 "form" 拼写错误（应为 "from"）
-        local find_form = false
         for i = 1, #state.chart.event do
             if state.chart.event[i].form then
                 state.chart.event[i].from = state.chart.event[i].form
                 state.chart.event[i].form = nil
-                find_form = true
             end
         end
 
@@ -166,7 +172,7 @@ return function(ChartService, state, internal, dependencies)
             local ok = self:syncEventGroupEdit()
             if not ok then return false, 'event group could not be synchronized' end
         end
-        return save(state.activeGroupEdit and state.activeGroupEdit.mainChart or state.chart, name)
+        return save(state.activeGroupEdit and state.activeGroupEdit.mainChart or state.chart, name, state.path)
     end
 
     --- 将谱面编码为 JSON 字符串（拖入旧格式谱面时重写文件用）

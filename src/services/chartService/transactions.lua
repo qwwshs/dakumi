@@ -104,6 +104,7 @@ return function(ChartService, state, internal, dependencies)
     -- 恢复失败事务时保留实体引用，并重建索引，避免插件继续读取中间状态。
     recorder.setRollbackHandler(function(t)
         recorder.suspend(function()
+            if t.groups_before then ChartService:setEventGroups(t.groups_before) end
             for e, old in pairs(t.snap) do e._data = table.copy(old._data) end
             for i = #t.journal, 1, -1 do
                 local entry = t.journal[i]
@@ -123,6 +124,7 @@ return function(ChartService, state, internal, dependencies)
             for _, e in ipairs(state.chart.event or {}) do internal.addEventToIndex(e) end
             for _, n in ipairs(state.chart.note or {}) do internal.addNoteToIndex(n) end
             internal.rebuildRegistry()
+            ChartService:resortTimePositions()
         end)
         eventBus:emit('chart:changed', {kind = 'rollback'})
     end)

@@ -70,10 +70,18 @@ return function(ChartService, state, internal, dependencies)
     --- 整体替换 BPM 列表（chart_info 界面保存时使用）
     -- @tparam table list 新的 BPM 列表
     function ChartService:setBpmList(list)
+        if type(list) ~= 'table' or #list == 0 then return false end
+        local function finite(n) return type(n) == 'number' and math.abs(n) < math.huge end
+        for _, item in ipairs(list) do
+            local b = type(item) == 'table' and item.beat
+            if type(b) ~= 'table' or not finite(b[1]) or not finite(b[2]) or not finite(b[3])
+                or b[3] <= 0 or not finite(item.bpm) or item.bpm <= 0 then return false end
+        end
         self:change(nil, function()
             local before = state.chart.bpm_list and table.copy(state.chart.bpm_list) or nil
             recorder.touchField('bpm_list', nil, before)
-            state.chart.bpm_list = list and table.copy(list) or nil
+            state.chart.bpm_list = table.copy(list)
+            self:sortBpmList()
             self:resortTimePositions()
             if internal.valuesDiffer(before, state.chart.bpm_list) then
                 internal.emitMutation({kind = 'field_updated', field = 'bpm_list',

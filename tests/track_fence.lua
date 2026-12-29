@@ -1,7 +1,7 @@
 -- 验证两端吸附、等距取左、坐标偏移和关闭栅栏。
 local Track = require 'src.utils.track'
 local prefs = {event_scale=100, x_offset=0}
-Track:init({chart={getPreferenceField=function(_, key) return prefs[key] end}})
+Track:init({demoWidth=function() return play.layout.demo.w end,chart={getPreferenceField=function(_, key) return prefs[key] end}})
 play = {layout={demo={w=900}}}
 settings = {track_w_scale=8}
 track = {fence=10}

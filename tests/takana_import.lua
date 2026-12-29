@@ -1,4 +1,8 @@
 -- Takana 纯数据回归：1/256 拍、变速、层级、曲线、偏好缺省和工程难度选择。
+WINDOW={w=1600,h=900}
+require('src.utils.room')
+require('src.utils.table')
+require('src.objects.meta')
 local Converter=require('plugins.takana_import.converter')
 local Curves=require('plugins.takana_import.curves')
 local Project=require('plugins.takana_import.project')

@@ -8,7 +8,7 @@ holdWipeHead.text = 'wipe head'
 function holdWipeHead:update(dt)
     if self.value then
         self.v = 1
-    else 
+    else
         self.v = 0
     end
 end
@@ -17,7 +17,7 @@ function holdWipeHead:to(v)
     self.value = v
     if self.value then
         self.v = 1
-    else 
+    else
         self.v = 0
     end
 end

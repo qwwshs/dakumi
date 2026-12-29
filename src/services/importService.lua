@@ -38,6 +38,7 @@ local function validEntities(list,kind)
     for _, raw in pairs(list or {}) do
         if type(raw)~='table' then return false end
         local data=raw._data or raw
+        if type(data)~='table' or (data.type~=nil and not Chart:isEntityType(kind,data.type)) then return false end
         if not validBeat(data.beat or {0,0,1}) then return false end
         if (kind~='note' or data.type=='hold') and not validBeat(data.beat2 or {0,0,1}) then return false end
         if data.track~=nil and (not finite(data.track) or data.track<1 or data.track%1~=0) then return false end
@@ -64,6 +65,9 @@ function Import:validate(result)
         if type(result.chart)~='table' then return false,'chart must be a Dakumi chart table' end
         for _, key in ipairs({'note','event','bpm_list','effect','event_groups','custom_trans','preference','info','track'}) do
             if result.chart[key]~=nil and type(result.chart[key])~='table' then return false,'invalid chart.'..key end
+        end
+        for _,trackData in pairs(result.chart.track or {}) do
+            if type(trackData)~='table' then return false,'invalid track' end
         end
         for name,source in pairs(result.chart.custom_trans or {}) do
             if type(name)~='string' or #name>128 or name=='' or type(source)~='string' or #source>16384 then
@@ -135,14 +139,15 @@ function Import:apply(result,options)
         if is(image,'ImageData') then image=love.graphics.newImage(image) end
         if image then image:getDimensions() end
         if result.chart then
+            local path = not options.preview and Chart:getPath()
             checked(Chart:setChart(result.chart)~=false)
-            Chart:update()
             checked(Chart:load()~=false)
+            if path then Chart:bindPath(path) end
         end
         if source then Audio:setSource(source,nil,options.preview); Audio:setSoundData(data) end
         if image then
             bg=image
-            if menu and menu.chartInfo then menu.chartInfo.bg=image end
+            if self.onBackground then self.onBackground(image) end
         end
     end)
     return ok,not ok and tostring(message) or nil

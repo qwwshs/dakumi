@@ -3,7 +3,6 @@ local widgets = require 'src.ui.widgets'
 local safeInput = require("src.utils.safeInput")
 --events界面
 local ChartService = require("src.services.chartService")
-local eventBus = require("src.utils.eventBus")
 local clipboard = require("src.utils.clipboard") -- 剪贴板数据（核心），不引用 ctrl 插件
 local Gevents = group:new('events')
 Gevents.type = "events"
@@ -27,7 +26,7 @@ Gevents.bezier = {}
 local meta_Gevents_bezier = {
     __index ={
         {1,1,1,1}
-    
+
     }
 }
 
@@ -128,16 +127,16 @@ function Gevents:up() --快速调整bezier和easing
     if self.trans_expression.value:find("bezier") then goto bezier end
 
     ::bezier::
-    if self.trans_expression.value:find(",") then self.trans_expression.value = 'bezier' end --不支持写进去的  
+    if self.trans_expression.value:find(",") then self.trans_expression.value = 'bezier' end --不支持写进去的
     --删除到只剩下数字
     self.trans_expression.value = tonumber(string.match(self.trans_expression.value,"%d+") ) or 1
     self.trans_expression.value = self.trans_expression.value + 1
-    if not Gevents.bezier[self.trans_expression.value] then self.trans_expression.value = 1 end 
+    if not Gevents.bezier[self.trans_expression.value] then self.trans_expression.value = 1 end
     self.trans_expression.value = 'bezier ' ..self.trans_expression.value
     self:transDo()
     if true then return end
 
-    ::easing:: 
+    ::easing::
     --删除到只剩下数字
     self.trans_expression.value = tonumber(string.match(self.trans_expression.value,"%d+") ) or 1
     if not easings[self.trans_expression.value] then self.trans_expression.value = 1 end
@@ -155,12 +154,12 @@ function Gevents:down() --快速调整bezier和easing
     --删除到只剩下数字
     self.trans_expression.value = tonumber(string.match(self.trans_expression.value,"%d+") ) or 2
     self.trans_expression.value = self.trans_expression.value -1
-    if not Gevents.bezier[self.trans_expression.value] then self.trans_expression.value = #Gevents.bezier end 
+    if not Gevents.bezier[self.trans_expression.value] then self.trans_expression.value = #Gevents.bezier end
     self.trans_expression.value = 'bezier ' ..self.trans_expression.value
     self:transDo()
     if true then return end
 
-    ::easing:: 
+    ::easing::
     --删除到只剩下数字
     self.trans_expression.value = tonumber(string.match(self.trans_expression.value,"%d+") ) or 2
     if not easings[self.trans_expression.value] then self.trans_expression.value = #easings end
@@ -202,11 +201,11 @@ function Gevents:Nui()
     S.label(i18n:get("from"))
     ui:edit('field',self.fromv)
     self.from = tonumber(self.fromv.value) or 0
-    
+
     S.label(i18n:get("to"))
     ui:edit('field',self.tov)
     self.to = tonumber(self.tov.value) or 0
-    
+
     S.label(i18n:get("trans_expression"))
     local _,c = ui:edit('field',self.trans_expression)
 

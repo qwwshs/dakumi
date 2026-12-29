@@ -21,7 +21,8 @@ local eventBus = require("src.utils.eventBus")
 
 local recorder = {}
 
-local rollbackHandler
+local rollbackHandler, indexHandler
+function recorder.setIndexHandler(fn) indexHandler = fn end
 local function pack(...) return {n = select("#", ...), ...} end
 
 local txn = nil            -- 当前事务；nil 表示无事务
@@ -46,6 +47,7 @@ local function buildOperation(t)
         for i = #t.add[kind], 1, -1 do
             if not inChart[t.add[kind][i]] then
                 local removed = table.remove(t.add[kind], i)
+                t.snap[removed] = nil
                 for j = #t.del[kind], 1, -1 do
                     if rawequal(t.del[kind][j], removed) then table.remove(t.del[kind], j); break end
                 end
@@ -69,13 +71,16 @@ local function buildOperation(t)
             end
         end
     end
+    if t.groups_before and not table.eq(t.groups_before, t.groups_after) then
+        operation.groups_before, operation.groups_after = t.groups_before, t.groups_after
+    end
     return operation
 end
 
 local function operationEmpty(operation)
     return #operation.add.event == 0 and #operation.add.note == 0 and
         #operation.del.event == 0 and #operation.del.note == 0 and
-        #operation.fields_before == 0
+        #operation.fields_before == 0 and not operation.groups_before
 end
 
 -- ============================================================
@@ -117,7 +122,11 @@ function recorder.autoCommit(fn, e, method)
         local had = recorder.hasTxn()
         recorder.begin()
         recorder.beforeEntityChange(e)
+        local oldTrack, oldType = e:getTrack(), e:getType()
         local results = pack(fn())
+        if indexHandler and (method == 'setBeat' or method == 'setTrack' or method == 'setType') then
+            indexHandler(e, oldTrack, oldType)
+        end
         if before and not before:eq(e) then
             eventBus:emit('chart:mutated', {kind = table.find(event_type, e:getType()) and
                 'event_updated' or 'note_updated', entity = e, method = method,

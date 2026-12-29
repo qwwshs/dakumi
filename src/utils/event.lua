@@ -6,7 +6,7 @@ local safeInput = require("src.utils.safeInput")
     描述: 事件处理模块，负责事件的查询、放置、删除、排序和过渡计算
     作者: qwwshs
     依赖: room/safeInput；谱面、实体工厂与坐标接口由 init 传入。
-          beat/easings/bezier 与 sidebar/track/denom/transIndex 是遗留运行时状态。
+          beat/easings/bezier 与 track/denom/transIndex 是遗留运行时状态。
 
     核心功能:
     - event:get(): 获取指定轨道在指定 beat 处的事件值（x, w, lpos, rpos）
@@ -18,11 +18,12 @@ local safeInput = require("src.utils.safeInput")
 ]]
 
 local event = require('src.utils.room').object:new('event')
-local ChartService, Event, CoordinateService
+local ChartService, Event, CoordinateService, openPage
 local cachedGroups, cachedRevision = {}, -1
 
 -- 工具只依赖传入的接口，具体服务与实体工厂由启动入口装配。
 function event:init(dependencies)
+    openPage = dependencies.openPage or function() end
     ChartService = assert(dependencies.chart, 'event requires a chart interface')
     Event = assert(dependencies.event, 'event requires an entity factory')
     CoordinateService = assert(dependencies.coordinates, 'event requires a coordinate interface')
@@ -489,12 +490,11 @@ end
 -- @treturn number|nil 事件索引
 function event:click(eventType, pos, trackId, keepOnMiss)
     local page = ChartService:isEditingEventGroup() and 'event groups' or 'nil'
-    if not keepOnMiss then sidebar:to(page) end
+    if not keepOnMiss then openPage(page) end
     local idx = findEventInRange(eventType, pos, trackId)
     if idx then
-        if keepOnMiss then sidebar:to(page) end
-        sidebar.displayed_content = "event" .. idx
-        sidebar:to("event", idx)
+        if keepOnMiss then openPage(page) end
+        openPage("event", idx)
         event:cleanUp()
         return idx
     end
@@ -505,7 +505,7 @@ end
 -- @tparam number pos 屏幕 Y 坐标
 -- @tparam number|nil trackId 指定轨道（默认 track.track）
 function event:delete(eventType, pos, trackId)
-    sidebar:to(ChartService:isEditingEventGroup() and 'event groups' or 'nil')
+    openPage(ChartService:isEditingEventGroup() and 'event groups' or 'nil')
     local _, foundEvent = findEventInRange(eventType, pos, trackId)
     if foundEvent then
         require('src.utils.clipboard'):sub(foundEvent, 'event')
@@ -544,7 +544,7 @@ function event:place(eventType, pos, trackId, snappedValue)
             event.local_event:setTo(offset + scale)
         end
         event.local_event:setEasings(transIndex.easings)
-        event.local_event:setTransData(table.copy(event.bezier[transIndex.bezier]) or { 0, 0, 1, 1 })
+        event.local_event:setTransData(table.copy(event.bezier[transIndex.bezier] or {0, 0, 1, 1}))
 
         if settings.default_trans_type == 'easings' then
             event.local_event:setTransType('easings')
@@ -620,7 +620,7 @@ function event:place(eventType, pos, trackId, snappedValue)
         -- Event.__eq 比较内容，同拍同值时必须按对象找到刚放下的事件。
         for i = ChartService:getEventCount(), 1, -1 do
             if rawequal(ChartService:getEvent(i), event.local_event) then
-                sidebar:to("event", i)
+                openPage("event", i)
                 break
             end
         end

@@ -388,7 +388,7 @@ local function drawEditInfo(tab, index, x, width)
         local rulerHeight = 32
         local rulerName = 'edit_spectrogram_ruler_' .. index
         infoPanel(rulerName,x,rulerY,width,rulerHeight,3,1,infoFont)
-        SpectrogramRuler:draw(S,x,width)
+        SpectrogramRuler:draw(S,x,width,play.layout)
         S.finish()
     end
 
