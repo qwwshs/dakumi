@@ -11,13 +11,17 @@ return function(ChartService, state, internal, dependencies)
     -- @tparam table data 谱面数据表
     function ChartService:setChart(data)
         if state.activeGroupEdit then
-            local groups = sidebar and sidebar:getGroup('event groups')
-            local ok
-            if groups then ok = groups:exitGroup(true) else ok = self:finishEventGroupEdit() end
+            local ok = self:finishEventGroupEdit()
             if not ok then return false end
         end
         state.chart = table.copy(data or {})
+        -- 旧 Malody 谱面的 jump 原本按毫秒解释，补字段时保留其行为。
+        state.chart.preference = state.chart.preference or {}
+        if state.chart.preference.jump_unit == nil then
+            state.chart.preference.jump_unit = state.chart.preference.motion_mode == 'malody' and 'ms' or 'beat'
+        end
         table.fill(state.chart, meta_chart.__index)
+        if type(state.chart.custom_trans)~='table' then state.chart.custom_trans={} end
         if type(state.chart.event_groups) ~= 'table' then state.chart.event_groups = {} end
         state.eventGroupsRevision = state.eventGroupsRevision + 1
         state.extra_chart = { track = {} }
@@ -115,9 +119,7 @@ return function(ChartService, state, internal, dependencies)
     -- 仅在内存中迁移格式、转换对象并构建索引；持久化由 save 显式执行
     function ChartService:load()
         if state.activeGroupEdit then
-            local groups = sidebar and sidebar:getGroup('event groups')
-            local ok
-            if groups then ok = groups:exitGroup(true) else ok = self:finishEventGroupEdit() end
+            local ok = self:finishEventGroupEdit()
             if not ok then return false end
         end
         self:update()
@@ -151,6 +153,8 @@ return function(ChartService, state, internal, dependencies)
             internal.addNoteToIndex(n)
         end
         self:resortTimePositions()
+        -- 纯表转为模型后重新注册，否则载入的事件 setter 不会进入撤销栈。
+        internal.rebuildRegistry()
         eventBus:emit('chart:changed', {kind = 'load'})
         return true
     end

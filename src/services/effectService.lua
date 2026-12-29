@@ -28,7 +28,12 @@ end
 local function value(entry, t)
     local e = entry.entity
     local first, last = entry.first, entry.last
-    if last <= first or t >= last then return e:getTo() end
+    if last <= first or t >= last then
+        if e:getTransType()=='custom' then
+            return e:getFrom()+(e:getTo()-e:getFrom())*transitions:getTrans(e,1)
+        end
+        return e:getTo()
+    end
     return e:getFrom() + (e:getTo()-e:getFrom())
         * transitions:getTrans(e,(t-first)/(last-first))
 end
@@ -40,6 +45,12 @@ local function find(entries, t)
         else right=middle-1 end
     end
     return answer
+end
+
+-- 拍单位的 jump 在触发位置换算为毫秒，跨 BPM 时使用完整时间映射。
+local function jumpMilliseconds(entry,amount)
+    if ChartService:getPreferenceField('jump_unit')=='ms' then return amount end
+    return (ChartService:toTime(entry.first+amount)-ChartService:toTime(entry.first))*1000
 end
 
 -- 只在谱面变化后编译：读表、实体构造、排序和完整积分不进入逐帧路径。
@@ -84,7 +95,7 @@ local function compiled()
             -- 固定在触发点，后面的 scroll 变化不重新缩放已经发生的 jump。
             local i=find(lane.scroll,entry.first)
             entry.scrollMultiplier=i>0 and value(lane.scroll[i],entry.first) or 1
-            jumpDistanceTotal=jumpDistanceTotal+entry.entity:getTo()*entry.scrollMultiplier
+            jumpDistanceTotal=jumpDistanceTotal+jumpMilliseconds(entry,entry.entity:getTo())*entry.scrollMultiplier
             entry.distanceTotal=jumpDistanceTotal
         end
         lane.segments={}
@@ -100,7 +111,7 @@ local function compiled()
                 lane.segments[#lane.segments+1]=segment
                 total=total+integrate(function(t) return value(entry,t) end,entry.first,finish)
                 segment.tail=total
-                if stop < math.huge then total=total+(stop-finish)*entry.entity:getTo() end
+                if stop < math.huge then total=total+(stop-finish)*value(entry,entry.last) end
                 if malody then
                     local firstTime=ChartService:toTime(entry.first)
                     local finishTime=ChartService:toTime(finish)
@@ -111,7 +122,7 @@ local function compiled()
                     end,firstTime,finishTime)
                     ts.tail=timeTotal
                     if stop<math.huge then
-                        timeTotal=timeTotal+(ChartService:toTime(stop)-finishTime)*entry.entity:getTo()
+                        timeTotal=timeTotal+(ChartService:toTime(stop)-finishTime)*value(entry,entry.last)
                     end
                 end
 
@@ -148,6 +159,7 @@ function EffectService:createMotion(trackIds)
     for _, id in ipairs(trackIds) do tracks[id]=compiledTracks[id] end
     local cumulative=ChartService:getPreferenceField('jump_mode')=='cumulative'
     local malody=ChartService:getPreferenceField('motion_mode')=='malody'
+    local milliseconds=ChartService:getPreferenceField('jump_unit')=='ms'
     local timeScale=malody and ChartService:getBpm(1).bpm/60 or 1
     local function primitive(lane,t)
         local segments=lane.segments
@@ -155,13 +167,15 @@ function EffectService:createMotion(trackIds)
         if index==0 then return t end -- 默认 scroll=1
         local s=segments[index]
         local origin=segments[1].first
-        if t >= s.last then return origin+s.tail+(t-s.last)*s.entry.entity:getTo() end
+        if t >= s.last then return origin+s.tail+(t-s.last)*value(s.entry,s.entry.last) end
         return origin+s.prefix+integrate(function(x) return value(s.entry,x) end,s.first,t)
     end
     local function shifted(lane,t)
         local i=find(lane.jump,t)
         if i==0 then return t end
-        return t+(cumulative and lane.jump[i].total or value(lane.jump[i],t))
+        local amount=cumulative and lane.jump[i].total or value(lane.jump[i],t)
+        if milliseconds then return ChartService:toBeat(ChartService:toTime(t)+amount/1000) end
+        return t+amount
     end
     local function position(lane,t)
         if not malody then return primitive(lane,t) end
@@ -175,7 +189,7 @@ function EffectService:createMotion(trackIds)
             local segment=segments[i]
             local origin=segments[1].first
             if seconds>=segment.last then
-                p=origin+segment.tail+(seconds-segment.last)*segment.entry.entity:getTo()
+                p=origin+segment.tail+(seconds-segment.last)*value(segment.entry,segment.entry.last)
             else
                 p=origin+segment.prefix+integrate(function(x)
                     return value(segment.entry,ChartService:toBeat(x))
@@ -184,7 +198,7 @@ function EffectService:createMotion(trackIds)
         end
         local j=find(lane.jump,t)
         local jump=j>0 and (cumulative and lane.jump[j].distanceTotal
-            or value(lane.jump[j],t)*lane.jump[j].scrollMultiplier) or 0
+            or jumpMilliseconds(lane.jump[j],value(lane.jump[j],t))*lane.jump[j].scrollMultiplier) or 0
         return (p+jump/1000)*timeScale
     end
     local motion={}

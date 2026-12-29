@@ -42,6 +42,7 @@ end
 menuUI.chartTool[#menuUI.chartTool + 1] = {type = 'button',text = 'new chart'}
 
 menuUI.chartTool[#menuUI.chartTool].func = function()
+    if not menu.chartTab[menu.selectMusicPos] then love.window.showMessageBox("not music",i18n:get "plase import music flie") end
     messageBox:add("new_chart")
 
     nativefs.mount(PATH.base)
