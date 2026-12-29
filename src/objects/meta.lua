@@ -26,6 +26,7 @@ meta_key = {
     placeWipe = {'w'},                -- 放置 wipe（滑条）
     placeHold = {'e'},                -- 放置 hold（长条）
     placeEvent = {'e'},               -- 放置 event
+    placeEventGroup = {'t'},          -- 放置事件组引用
     delete = {'d'},                   -- 删除 note 或 event
     demo = {'tab'},                   -- 预览或关闭预览
     play = {'space'},                 -- 播放或暂停
@@ -69,6 +70,7 @@ meta_chart = {
         },
         note = {},          -- 音符列表
         event = {},         -- 事件列表
+        event_groups = {},  -- 事件组：名称 -> {name, event={...}}
         effect = {},        -- 效果列表
         offset = 0,         -- 音频偏移量（毫秒）
         info = {            -- 谱面信息
@@ -94,9 +96,12 @@ meta_event = {
         beat = { 0, 0, 1 },    -- 起始 beat {整数, 分子, 分母}
         beat2 = { 0, 0, 1 },   -- 结束 beat
         track = 1,             -- 所属轨道 ID
-        type = 'x',            -- 事件类型: "x", "w", "lpos", "rpos"
+        type = 'x',            -- 事件类型: "x", "w", "lpos", "rpos", "event_group"
         from = 1,              -- 起始值
         to = 1,                -- 结束值
+        event_group = '',      -- 引用的事件组名称
+        flip_horizontally = 0, -- 水平翻转（w 不翻转）
+        flip_vertically = 0,   -- 时间反向读取
         trans = {              -- 过渡参数
             trans = {0,0,1,1}, -- 贝塞尔控制点
             type = 'bezier',   -- 过渡类型: "bezier" 或 "easings"
@@ -153,11 +158,13 @@ meta_extra_chart_track = {
     w = {},      -- w 类型事件列表
     lpos = {},   -- lpos 类型事件列表
     rpos = {},   -- rpos 类型事件列表
+    event_group = {}, -- 事件组引用列表
     note = {}    -- 音符列表
 }
 
 --- 事件类型列表（有序）
-event_type = {'x','w','lpos','rpos'}
+event_property_type = {'x','w','lpos','rpos'}
+event_type = {'x','w','lpos','rpos','event_group'}
 
 --- edit 区域每个轨道类型的顺序和位置映射
 -- 用于确定鼠标点击所在的轨道类型
@@ -175,6 +182,10 @@ trackSequence = {
 -- @treturn number x1 起始 x 坐标
 -- @treturn number x2 结束 x 坐标
 function trackSequence:getRange(istype)
+    if istype == 'event_group' then
+        local x = play.layout.edit.x + play.layout.edit.interval
+        return x, x + play.layout.edit.interval * 4
+    end
     if not self[istype] then
         love.window.showMessageBox("debug", "getRange:"..istype, "info")
     end
@@ -221,6 +232,17 @@ meta_settings = {
         window_height = WINDOW.h,       -- 窗口高度
         auto_save = 1,                  -- 自动保存间隔（分钟）
         wavfrom = 1,                    -- 是否显示波形图
+        spectrogram = 0,                -- 是否显示声纹图（默认关闭）
+        spectrogram_mode = 'harmonics', -- 分析方式：鼓点 / 均衡 / 谐波 / 低音
+        spectrogram_window = 'hann',    -- 分线优先；blackman_harris 为弱音优先
+        spectrogram_scale = 'pitch',    -- 刻度：音名 / 对数频率 / 均匀频率
+        spectrogram_min_hz = 40,        -- 左端频率（赫兹）
+        spectrogram_max_hz = 12000,     -- 右端频率（赫兹）
+        spectrogram_floor_db = -84,     -- 显示下限（分贝），更低的声音透明
+        spectrogram_ceiling_db = 0,     -- 显示上限（分贝），达到上限时最亮
+        spectrogram_gain_db = 0,        -- 只调整显示亮度，不改变音乐音量
+        spectrogram_opacity = 90,       -- 声纹不透明度（0-100）
+        spectrogram_ruler = 1,          -- 是否显示判定线下方的频率尺
         paste_preview_alpha = 0.75,     -- 粘贴预览透明度
         theme = 'dark'                  -- 界面主题：dark / light
     }

@@ -23,7 +23,10 @@
 local tabs = group:new('tabs')
 local ChartService = require("src.services.chartService")
 local ThemeService = require("src.services.themeService")
+local SpectrogramRuler = require('src.services.spectrogramRuler')
 local demoInEdit = require 'src.objects.play.demoInEdit'
+local clipboard = require("src.utils.clipboard") -- 剪贴板数据（核心），不引用 ctrl 插件
+local eventBus = require("src.utils.eventBus")
 tabs.layout = require 'config.layouts.tab'
 local infoFont = love.graphics.newFont('assets/fonts/LXGWNeoXiHei.ttf', 10)
 infoFont:setFilter('linear', 'nearest')
@@ -58,6 +61,10 @@ end
 local function clamp(v, lo, hi)
     return math.max(lo, math.min(hi, v))
 end
+
+-- 频率尺默认收起；展开状态跟随各标签页保存。
+local rulerExpanded = setmetatable({}, { __mode = 'k' })
+local rulerToggleBounds = {}
 
 --- 新建标签页（默认轨道 0 = 跟随 track.track）
 local function newTab(trackId)
@@ -112,7 +119,7 @@ function tabs:load()
     self._scrollGrab = 0
     self._lastClick = { index = 0, time = 0 }
     self._renameRect = nil
-    if ctrl then ctrl:convertTabsClipboardToPlay() end
+    clipboard:convertTabsToPlay()
     self('load')
 end
 
@@ -121,7 +128,7 @@ end
 -- ============================================================
 
 function tabs:isSingle()
-    return #self.list <= 1
+    return ChartService:isEditingEventGroup() ~= nil or #self.list <= 1
 end
 
 --- 解析标签页的实际轨道（0 = 跟随 track.track）
@@ -228,8 +235,8 @@ function tabs:closeTab(i)
     if self.active == 1 then
         self.list[1].track = 0
     end
-    if #self.list == 1 and ctrl then
-        ctrl:convertTabsClipboardToPlay()
+    if #self.list == 1 then
+        clipboard:convertTabsToPlay()
     end
     messageBox:add("tab close")
 end
@@ -350,19 +357,46 @@ local function drawEditInfo(tab, index, x, width)
     local topY = tabs.layout.region.y
     local topHeight = 22
     local topName = 'edit_position_' .. index
+    local rulerKey = index == 'event_group' and 'event_group' or tab
+    local expanded = rulerExpanded[rulerKey] == true
     Nui:stylePush(editInfoStyle(light, { x = 3, y = 0 }))
     Nui:styleSetFont(infoFont)
     if Nui:windowBegin(topName, x, topY, width, topHeight, 'border', 'background') then
-        Nui:layoutRow('dynamic', 18, 4)
+        Nui:layoutRow('dynamic', 18, {0.2, 0.17, 0.22, 0.22, 0.19})
         Nui:label('x:' .. math.roundToPrecision(nowX, 100))
         Nui:label('w:' .. math.roundToPrecision(nowW, 100))
         Nui:label('lpos:' .. math.roundToPrecision(leftPos, 100))
         Nui:label('rpos:' .. math.roundToPrecision(rightPos, 100))
+        if settings.spectrogram == 1 and settings.spectrogram_ruler ~= 0 then
+            Nui:button(expanded and '^' or 'v')
+            rulerToggleBounds[rulerKey] = {
+                x = x + width * 0.8, y = topY, w = width * 0.2, h = topHeight,
+                index = type(index) == 'number' and index or nil,
+            }
+        else
+            Nui:label('')
+        end
     end
     Nui:windowEnd()
     Nui:windowSetBounds(topName, x, topY, width, topHeight)
     Nui:styleSetFont(FONT.normal)
     Nui:stylePop()
+
+    -- 频率控件紧贴位置栏下方；收起时不占编辑区域空间。
+    if expanded and settings.spectrogram == 1 and settings.spectrogram_ruler ~= 0 then
+        local rulerY = topY + topHeight
+        local rulerHeight = 32
+        local rulerName = 'edit_spectrogram_ruler_' .. index
+        Nui:stylePush(editInfoStyle(light, { x = 3, y = 0 }))
+        Nui:styleSetFont(infoFont)
+        if Nui:windowBegin(rulerName, x, rulerY, width, rulerHeight, 'border', 'background') then
+            SpectrogramRuler:draw(Nui, x, width)
+        end
+        Nui:windowEnd()
+        Nui:windowSetBounds(rulerName, x, rulerY, width, rulerHeight)
+        Nui:styleSetFont(FONT.normal)
+        Nui:stylePop()
+    end
 
     -- 面板始终从判定线下方开始，不再为了容纳内容向上盖住判定线。
     local y = math.max(tabs.layout.region.y + topHeight, settings.judge_line_y + 20)
@@ -389,7 +423,23 @@ end
 -- ============================================================
 
 function tabs:update(dt)
+    rulerToggleBounds = {}
     if demo.open then return end
+    local editing = ChartService:isEditingEventGroup()
+    if editing then
+        local ly = self.layout
+        play.layout.demo.w = ly.demoW
+        self.drag, self.scrollDrag = nil, false
+        local name = 'event_group_edit_mode'
+        if Nui:windowBegin(name, ly.tabBar.x, ly.tabBar.y, ly.tabBar.w,
+            ly.tabBar.h, 'border', 'background') then
+            Nui:layoutRow('dynamic', ly.tabBar.h - 12, 1)
+            Nui:label(i18n:get('event_group.editing') .. ': ' .. editing)
+        end
+        Nui:windowEnd()
+        drawEditInfo({track = 0}, 'event_group', play.layout.edit.x, ly.tabW)
+        return
+    end
     self('update', dt)
     local ly = self.layout
     local colors = currentTabColors()
@@ -578,9 +628,23 @@ function tabs:update(dt)
     end
 
 end
-    
+
+-- 展开按钮由主鼠标事件优先处理，避免点击被编辑区当作放置操作。
+function tabs:handleRulerToggleClick(x, y, button)
+    if button ~= 1 then return false end
+    for key, r in pairs(rulerToggleBounds) do
+        if x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then
+            rulerExpanded[key] = not rulerExpanded[key]
+            if r.index then self.active = r.index end
+            return true
+        end
+    end
+    return false
+end
+
 function tabs:draw()
     if demo.open then return end
+    if ChartService:isEditingEventGroup() then return end
     --限制绘制范围，避免超过范围到sidebar区域
     local ly = self.layout
     local colors = currentTabColors()
@@ -622,14 +686,12 @@ function tabs:draw()
         end
     end
     self('draw')
-    -- edit 窗口绘制完成后，再绘制框选与复制/粘贴预览。
-    if not self:isSingle() and ctrl then
-        ctrl:draw(true)
-    end
+    -- edit 窗口绘制完成：广播给叠加层（ctrl 插件在此画框选标记与粘贴预览）
+    eventBus:emit('tabs:edit_content_drawn')
 end
 
 function tabs:mousepressed(x, y, button, istouch, presses)
-    if demo.open then return end
+    if demo.open or ChartService:isEditingEventGroup() then return end
     self('mousepressed', x, y, button, istouch, presses)
     if button ~= 1 then return end
     local ly = self.layout
@@ -708,7 +770,7 @@ function tabs:mousepressed(x, y, button, istouch, presses)
 end
 
 function tabs:wheelmoved(x, y)
-    if demo.open then return end
+    if demo.open or ChartService:isEditingEventGroup() then return end
     self('wheelmoved', x, y)
     if self.maxOffset <= 0 then return end
     local ly = self.layout
@@ -717,7 +779,7 @@ function tabs:wheelmoved(x, y)
 end
 
 function tabs:keypressed(key)
-    if demo.open then return end
+    if demo.open or ChartService:isEditingEventGroup() then return end
     self('keypressed', key)
     if not self:isRenaming() then return end
     if key == 'return' or key == 'kpenter' then

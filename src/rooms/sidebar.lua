@@ -1,4 +1,5 @@
 local sidebar = group:new('sidebar')
+local ChartService = require('src.services.chartService')
 sidebar.layout = require 'config.layouts.sidebar'
 
 sidebar.displayed_content = "nil" --现在所在的界面
@@ -6,6 +7,9 @@ sidebar.incoming = {}             --传入的参数
 
 
 function sidebar:to(ty, ...)      -- 更变房间
+    if ty == 'nil' and ChartService:isEditingEventGroup() then
+        ty = 'event groups'
+    end
     local g_l = self:getGroup(self.displayed_content)
     
     if g_l and type(g_l.leave) == 'function' then
@@ -22,6 +26,10 @@ function sidebar:to(ty, ...)      -- 更变房间
     end
     if type(g.to) == 'function' then
         g:to(...)
+    elseif type(g.load) == 'function' then
+        -- 没有 to 的页面（谱面信息 / 偏好等）在进入时用 load 从数据整体刷新：
+        -- 否则撤销、重做或其它入口改动数据后，页面会一直显示进入前残留的旧值
+        g:load()
     end
 end
 
@@ -38,30 +46,32 @@ function sidebar:update(dt)
     if demo.open then return end
     local layout = self.layout
     local g = self:getGroup(self.displayed_content)
-    if Nui:windowBegin(i18n:get(sidebar.displayed_content), layout.x, layout.y, layout.w, layout.h, 'border', 'scrollbar', 'background','title') then
+    local opened = Nui:windowBegin(i18n:get(sidebar.displayed_content), layout.x, layout.y, layout.w, layout.h, 'border', 'scrollbar', 'background','title')
+    if opened then
         Nui:layoutRow('dynamic', layout.uiH, layout.cols)
         Nui:label(i18n:get("version") .. DAKUMI._VERSION..'  '.."FPS:" .. love.timer.getFPS())
         if self.displayed_content ~= 'nil' then
             if Nui:button(i18n:get("break")) or (Nui:windowIsHovered() and iskeyboard['escape'] ) then
                 messageBox:add("break")
-                if g.nowBreak then g:nowBreak() end
-                if g and g.breakroom then
-                    sidebar:to(g.breakroom)
-                else
-                    sidebar:to("nil")
+                local canLeave = not g.nowBreak or g:nowBreak() ~= false
+                if canLeave then
+                    if g and g.breakroom then
+                        sidebar:to(g.breakroom)
+                    else
+                        sidebar:to("nil")
+                    end
+                    g = self:getGroup(self.displayed_content)
                 end
-                g = self:getGroup(self.displayed_content)
             end
         end
 
         if g and g.Nui then
             g:Nui()
         end
-
-        Nui:windowEnd()
     end
+    Nui:windowEnd()
 
-    if g and g.NuiNext then
+    if opened and g and g.NuiNext then
         g:NuiNext()
     end
 end
@@ -101,7 +111,5 @@ sidebar:addGroup(require 'src.objects.sidebar.chart_info')
 sidebar:addGroup(require 'src.objects.sidebar.event')
 sidebar:addGroup(require 'src.objects.sidebar.note')
 sidebar:addGroup(require 'src.objects.sidebar.events')
-sidebar:addGroup(require 'src.objects.sidebar.to_takana')
-sidebar:addGroup(require 'src.objects.sidebar.equalizer')
-
+sidebar:addGroup(require 'src.objects.sidebar.event_groups')
 return sidebar

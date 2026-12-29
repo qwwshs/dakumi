@@ -76,6 +76,8 @@ return {
 
 直接引用容器时可写 `target = play`，也可以使用 `ctx.root:findContainer('edit/play')` 查找。插件也可以在 `init(ctx)` 中创建自己的 group，再挂到已有容器；在 `destroy(ctx)` 中删除自己添加的 group。
 
+侧边栏现有的「操作历史」「均衡器」「takana」就是这种插件：分别位于 `plugins/operationHistory.lua`、`plugins/equalizer/init.lua`、`plugins/takana/init.lua`。它们在 `init(ctx)` 中把页面 group 加到 `edit/sidebar`，并把导航对象加到侧边栏首页的 `nil` group；在 `destroy(ctx)` 中移除。首页会在「设置」下方调用这些导航对象的 `Nui` 方法。导航对象可用层号调整顺序：目前操作历史为 10、均衡器为 20、takana 为 30。
+
 插件沿用目标容器的事件分发规则。例如 `edit/play` 的按键受鼠标区域检查影响，`edit/demo` 的更新和绘制仅在演示模式打开时执行。侧边栏的子 group 原本每帧都会收到 `update`，并非只分发给当前属性页；只想在某页运行时，要自行判断 `sidebar:room_type('event')`。
 
 注册到目标容器不会自动调用目标本身的 `load`，也不会自动切换场景。插件的 `init` 负责一次性初始化，`load` 跟随目标场景的加载转发。
@@ -210,10 +212,12 @@ hooks = {
 
 ```lua
 local Note = require('src.objects.Note')
-ctx.chart:add(Note.new({type = 'note', track = 1, beat = {4, 0, 1}}))
+ctx.chart:add(Note.new({type = 'note', track = 1, beat = {4, 0, 1}}), 'history.add_note')
 ```
 
-批量操作使用 `ctx.chart:push()` 与 `ctx.chart:pop()` 配对，一次批量形成一条撤销记录。注意：`ChartService:load()` 会保存谱面，不能把它当作无副作用的初始化工具。
+批量操作使用 `ctx.chart:push()` 与 `ctx.chart:pop('移动音符')` 配对，一次批量形成一条撤销记录。普通添加和删除也可在 `add(对象, '移动音符')`、`delete(对象, '移动音符')` 的第二个参数填写操作说明。说明由发起操作的代码提供。内置操作的说明已写在 `i18n/zh-CN.lua` 和 `i18n/en.lua`；外部插件可直接传可读文字，或在自己的 `init(ctx)` 中给 `ctx.i18n.language['zh-CN']`、`ctx.i18n.language['en']` 添加自己的翻译键，无需修改编辑器文件。若没有提交说明，会显示「其他操作」。空批量操作不会写入历史。
+
+历史中的节拍范围由改动前后所有 note/event 的起点和终点决定；点击记录可跳到那一步。新操作会清除已经撤销的后续记录，切换谱面会清空历史。需要直接写入快照的插件可调用 `redo:writeRevoke(操作表, nil, '移动音符')`。注意：`ChartService:load()` 会保存谱面，不能把它当作无副作用的初始化工具。
 
 ## 8. 管理与资源
 

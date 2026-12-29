@@ -1,5 +1,6 @@
 --event界面
 local ChartService = require("src.services.chartService")
+local editState = require("src.utils.editState") -- 插件拖拽状态（核心持有）
 local Gevent = group:new('event')
 Gevent.type = "event"
 Gevent.layout = require 'config.layouts.sidebar'.event
@@ -10,6 +11,10 @@ Gevent.tov = {value = '0'}
 Gevent.bezier_index = {value = 1}
 Gevent.bezier = {}
 Gevent.easings_index = {value = 1}
+Gevent.groupNameV = {value = ''}
+Gevent.groupChoice = {value = 1}
+Gevent.flipH = {value = false}
+Gevent.flipV = {value = false}
 local Incoming_event --传入的事件 
 local Incoming_event_before_arrival  --传入的事件 传入前
 local Incoming_event_index --传入的事件索引
@@ -41,6 +46,13 @@ function Gevent:to(event_index)
     Incoming_event_before_arrival = v:copy()
     self.fromv.value = tostring(v:getFrom())
     self.tov.value = tostring(v:getTo())
+    self.groupNameV.value = v:getEventGroup() or ''
+    self.groupChoice.value = 1
+    for index, name in ipairs(ChartService:getEventGroupNames()) do
+        if name == self.groupNameV.value then self.groupChoice.value = index + 1; break end
+    end
+    self.flipH.value = v:getFlipHorizontally() == 1
+    self.flipV.value = v:getFlipVertically() == 1
     self.transv.value = ''
     if v:getTransType() == 'bezier' then
         self.transType.value = 1
@@ -50,6 +62,8 @@ function Gevent:to(event_index)
         self.transv.value = tostring(v:getEasings())
         self.easings_index.value = v:getEasings()
     end
+    -- 打开页面事务：页面期间的实体修改（含拖拽）全部累积，leave 时合并为一条记录
+    ChartService:beginChange()
 end
 
 function Gevent:transTypeIsBezier()
@@ -86,15 +100,17 @@ function Gevent:transTypeIsBezier()
         local value = tonumber(i) or 0
         table.insert(istrans,value)
     end
-    --event的bezier
-    love.graphics.setColor(1,1,1,1)
+    -- 日间背景上用黑色曲线，深色模式保持白色。
+    local curveColor = settings.theme == 'light' and 0 or 1
+    local oldR, oldG, oldB, oldA = love.graphics.getColor()
+    love.graphics.setColor(curveColor,curveColor,curveColor,1)
     for i = 1,100 do --曲线绘制
         bezier_y = bezier(1,100,y + h,y,istrans,i) or 0
         bezier_y_end = bezier(1,100,y + h,y,istrans,i + 1) or 0
         Nui:line(w/100 * i +x,bezier_y,w/100 * (i+1) +x,bezier_y_end)
     end
     --当前的bezier
-    love.graphics.setColor(1,1,1,0.5)
+    love.graphics.setColor(curveColor,curveColor,curveColor,0.5)
     for i = 1,100 do --曲线绘制
         bezier_y = bezier(1,100,y + h,y,self.bezier[self.bezier_index.value],i) or 0
         bezier_y_end = bezier(1,100,y + h,y,self.bezier[self.bezier_index.value],i + 1) or 0
@@ -104,6 +120,7 @@ function Gevent:transTypeIsBezier()
     Nui:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
     --侧线
     Nui:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
+    love.graphics.setColor(oldR,oldG,oldB,oldA)
 end
 
 function Gevent:transTypeIsEasings()
@@ -131,7 +148,9 @@ function Gevent:transTypeIsEasings()
     local istrans = self.easings_index
     local easings_y
     local easings_y_end
-    love.graphics.setColor(1,1,1)
+    local curveColor = settings.theme == 'light' and 0 or 1
+    local oldR, oldG, oldB, oldA = love.graphics.getColor()
+    love.graphics.setColor(curveColor,curveColor,curveColor,1)
     for i = 1,100 do --曲线绘制
         easings_y = (y+h - h*easings[self.easings_index.value](i/100)) or 0
         easings_y_end = (y+h - h*easings[self.easings_index.value]((i + 1)/100)) or 0
@@ -141,6 +160,7 @@ function Gevent:transTypeIsEasings()
     Nui:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
     --侧线
     Nui:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
+    love.graphics.setColor(oldR,oldG,oldB,oldA)
 
 end
 
@@ -156,6 +176,22 @@ function Gevent:Nui()
     ui:edit('field',self.tov)
     if Nui:button(i18n:get("ditto")) then --同上
         self.tov.value = self.fromv.value
+    end
+
+    if Incoming_event and Incoming_event:getType() == 'event_group' then
+        local names = ChartService:getEventGroupNames()
+        local choices = {i18n:get('event_group.none')}
+        for _, name in ipairs(names) do choices[#choices + 1] = name end
+        Nui:layoutRow('dynamic', self.layout.uiH, 2)
+        Nui:label(i18n:get('event_group.reference'))
+        if Nui:combobox(self.groupChoice, choices) then
+            self.groupNameV.value = names[self.groupChoice.value - 1] or ''
+        end
+        Nui:label(i18n:get('event_group.name'))
+        ui:edit('field', self.groupNameV)
+        Nui:checkbox(i18n:get('event_group.flip_h'), self.flipH)
+        Nui:checkbox(i18n:get('event_group.flip_v'), self.flipV)
+        return
     end
     
     Nui:layoutRow('dynamic', self.layout.uiH, self.layout.trans.cols)
@@ -181,6 +217,19 @@ end
 function Gevent:NuiNext() --更新信息
     local v = ChartService:getEvent(sidebar.incoming[1])
     if not v then return end
+
+    if v:getType() == 'event_group' then
+        local from, to = tonumber(self.fromv.value), tonumber(self.tov.value)
+        if from and from == from and math.abs(from) < math.huge then v:setFrom(from) end
+        if to and to == to and math.abs(to) < math.huge then v:setTo(to) end
+        local name = self.groupNameV.value
+        if type(name) == 'string' and #name <= 128 and not name:find('[%c/\\]') then
+            v:setEventGroup(name)
+        end
+        v:setFlipHorizontally(self.flipH.value and 1 or 0)
+        v:setFlipVertically(self.flipV.value and 1 or 0)
+        return
+    end
 
     if iskeyboard['return'] then --对from以及to进行计算
         pcall(function ()
@@ -228,17 +277,32 @@ function Gevent:NuiNext() --更新信息
 end
 
 function Gevent:leave()
---用于撤销
--- directEventEditing 拖拽期间每帧 sidebar:to 会刷新本页面：
--- 拖拽中不记录撤销（避免每帧产生一条记录），由插件在拖动完成时统一写入一次
-if directEventEditing and directEventEditing.catch_point then return end
-if Incoming_event_before_arrival == Incoming_event then return end
-Incoming_event = Incoming_event:copy()
-log(ChartService:deleteEvent(Incoming_event))
-ChartService:addEvent(Incoming_event_before_arrival)
-ChartService:push()
-ChartService:delete(Incoming_event_before_arrival)
-ChartService:add(Incoming_event)
-ChartService:pop()
+    local actionKey = self.historyAction or 'history.edit_event'
+    self.historyAction = nil
+    -- directEventEditing 拖拽期间每帧 sidebar:to 会刷新本页面：
+    -- 刷新时不提交（页面事务继续，离开页面时统一合并为一条记录）
+    if editState.draggingEvent then return end
+    -- 非法落点：页面编辑实时生效，非法时回退到进入页面前的值（回退本身不产生记录）
+    if Incoming_event and Incoming_event_before_arrival and
+        not ChartService:canPlaceEvent(Incoming_event, Incoming_event) then
+        ChartService:suspend(function()
+            Incoming_event:setBeat(Incoming_event_before_arrival:getBeat())
+            Incoming_event:setBeat2(Incoming_event_before_arrival:getBeat2())
+            Incoming_event:setTrack(Incoming_event_before_arrival:getTrack())
+            Incoming_event:setType(Incoming_event_before_arrival:getType())
+            Incoming_event:setFrom(Incoming_event_before_arrival:getFrom())
+            Incoming_event:setTo(Incoming_event_before_arrival:getTo())
+            Incoming_event:setTrans(table.copy(Incoming_event_before_arrival:getTrans()))
+            Incoming_event:setEventGroup(Incoming_event_before_arrival:getEventGroup())
+            Incoming_event:setFlipHorizontally(Incoming_event_before_arrival:getFlipHorizontally())
+            Incoming_event:setFlipVertically(Incoming_event_before_arrival:getFlipVertically())
+        end)
+        ChartService:abortChange()
+        fEvent:sort()
+        messageBox:add('illegal operation')
+        return
+    end
+    -- 提交页面事务：进入页面以来的全部变更合并为一条记录（无差异则不产生记录）
+    ChartService:commitChange(actionKey)
 end
 return Gevent

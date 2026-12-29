@@ -17,16 +17,21 @@ function alt:keypressed(key)
             ChartService:push()
             ChartService:add(isnote)
             ChartService:delete(ChartService:getNote(note_or_event_index))
-            ChartService:pop()
+            ChartService:pop('history.move_note_start')
             sidebar:to("nil")
         end
         if is_event then
-            local isevent = ChartService:getEvent(note_or_event_index):copy()
+            local original = ChartService:getEvent(note_or_event_index)
+            local isevent = original:copy()
             isevent:setBeat(beat:toNearby(CoordinateService:yToBeat(mouse.y)))
+            if not ChartService:canPlaceEvent(isevent, original) then
+                messageBox:add('illegal operation')
+                return
+            end
             ChartService:push()
+            ChartService:delete(original)
             ChartService:add(isevent)
-            ChartService:delete(ChartService:getEvent(note_or_event_index))
-            ChartService:pop()
+            ChartService:pop('history.move_event_start')
             sidebar:to("nil")
         end
         sidebar:to("nil")
@@ -41,7 +46,7 @@ function alt:keypressed(key)
             ChartService:push()
             ChartService:add(isnote)
             ChartService:delete(ChartService:getNote(note_or_event_index))
-            ChartService:pop()
+            ChartService:pop('history.move_hold_end')
 
             sidebar:to("nil")
         end
@@ -49,19 +54,25 @@ function alt:keypressed(key)
             if beat:get(beat:toNearby(CoordinateService:yToBeat(mouse.y))) <= ChartService:getEvent(note_or_event_index):getBeatValue() then
                 return
             end
-            local isevent = ChartService:getEvent(note_or_event_index):copy()
+            local original = ChartService:getEvent(note_or_event_index)
+            local isevent = original:copy()
             isevent:setBeat2(beat:toNearby(CoordinateService:yToBeat(mouse.y)))
+            if not ChartService:canPlaceEvent(isevent, original) then
+                messageBox:add('illegal operation')
+                return
+            end
             ChartService:push()
+            ChartService:delete(original)
             ChartService:add(isevent)
-            ChartService:delete(ChartService:getEvent(note_or_event_index))
-            ChartService:pop()
+            ChartService:pop('history.move_event_end')
 
             sidebar:to("nil")
         end
     end
     if input('cutEventOrHold') then --裁切
         log('cut')
-        if is_event and ChartService:getEvent(note_or_event_index) then
+        if is_event and ChartService:getEvent(note_or_event_index) and
+            ChartService:getEvent(note_or_event_index):getType() ~= 'event_group' then
             local isevent = ChartService:getEvent(note_or_event_index)
             local temp_event = isevent:copy() -- 临时event表
             local temp_event_int = {}--得到每个位置的event数值
@@ -105,7 +116,7 @@ function alt:keypressed(key)
                 if ctrl then ctrl:copy_add(local_event,'event') end
             end
             ChartService:delete(isevent)
-            ChartService:pop() --结束记录
+            ChartService:pop('history.cut_event') --结束记录
 
             fEvent:sort()
             sidebar:to('events')
@@ -115,9 +126,12 @@ function alt:keypressed(key)
         if is_event and ChartService:getEvent(note_or_event_index) then
             local e = ChartService:getEvent(note_or_event_index)
             local center = 2*(ChartService:getPreferenceField('x_offset') + ChartService:getPreferenceField('event_scale')/2)
-            e:setFrom(center - e:getFrom())
-            e:setTo(center - e:getTo())
+            ChartService:change('history.flip_event', function()
+                e:setFrom(center - e:getFrom())
+                e:setTo(center - e:getTo())
+            end)
             log('flip')
+            sidebar:getGroup('event').historyAction = 'history.flip_event'
             sidebar:to('event',note_or_event_index)
         end
     end
@@ -125,21 +139,27 @@ function alt:keypressed(key)
         if is_event and ChartService:getEvent(note_or_event_index) then
             local e = ChartService:getEvent(note_or_event_index)
             local fence_x = fTrack:track_get_near_fence_x()
-            if CoordinateService:yToBeat(mouse.y) < e:getBeatValue() then --在event之前
-                e:setFrom(fence_x)
-            else
-                e:setTo(fence_x)
-            end
+            ChartService:change('history.adjust_event_value', function()
+                if CoordinateService:yToBeat(mouse.y) < e:getBeatValue() then --在event之前
+                    e:setFrom(fence_x)
+                else
+                    e:setTo(fence_x)
+                end
+            end)
+            sidebar:getGroup('event').historyAction = 'history.adjust_event_value'
             sidebar:to('event',note_or_event_index)
         end
     end
     if input('flipUpsideDownEvent') then
         if is_event and ChartService:getEvent(note_or_event_index) then
             local e = ChartService:getEvent(note_or_event_index)
-            local from, to = e:getTo(), e:getFrom()
-            e:setFrom(from)
-            e:setTo(to)
+            ChartService:change('history.flip_event_vertical', function()
+                local from, to = e:getTo(), e:getFrom()
+                e:setFrom(from)
+                e:setTo(to)
+            end)
             log('flip')
+            sidebar:getGroup('event').historyAction = 'history.flip_event_vertical'
             sidebar:to('event',note_or_event_index)
         end
     end
