@@ -2,6 +2,8 @@
 local uiView = require 'src.objects.workspace'
 local box = require('config.layouts.menu').picker
 local dialog = require 'src.utils.audioDialog'
+local S=require 'src.ui.surface'
+local widgets=require 'src.ui.widgets'
 local picker = {}
 local plugins = require 'src.utils.plugin'
 
@@ -49,6 +51,7 @@ function picker:open()
 end
 
 function picker:browse(path)
+    S.scroll.files=0
     self.path = (path or self.path or nativefs.getWorkingDirectory()):gsub('\\','/')
     self.input = {value = self.path}
     self.entries = {}
@@ -67,36 +70,37 @@ end
 
 function picker:update()
     local nextDir, file
-    if Nui:windowBegin('audio_picker',box.x,box.y,box.w,box.h,'border') then
-        Nui:layoutRow('dynamic',38,{0.82,0.18})
-        Nui:label(self.caption)
-        if Nui:button(i18n:get('cancel')) then uiView.modal = false end
-        Nui:layoutRow('dynamic',36,{0.15,0.69,0.16})
-        if Nui:button(i18n:get('parent folder')) then
-            nextDir = self.path:match('^(.+)/[^/]+$') or self.path:sub(1,1) == '/' and '/' or self.path
-            if nextDir:match('^%a:$') then nextDir = nextDir .. '/' end
-        end
-        ui:edit('field',self.input)
-        if Nui:button(i18n:get('go')) then nextDir = self.input.value end
-        Nui:layoutRow('dynamic',28,math.max(1,#self.drives))
-        for _, drive in ipairs(self.drives) do
-            if Nui:button(drive) then nextDir = drive end
-        end
-        Nui:layoutRow('dynamic',box.h-140,1)
-        if Nui:groupBegin('files','scrollbar','border') then
-            Nui:layoutRow('dynamic',31,1)
-            if #self.entries == 0 then Nui:label(i18n:get('no results')) end
-            for _, item in ipairs(self.entries) do
-                local folder = item.type == 'directory'
-                if Nui:button(item.name .. (folder and ' /' or '')) then
-                    if folder then nextDir = join(self.path,item.name)
-                    else file = join(self.path,item.name) end
-                end
-            end
-            Nui:groupEnd()
+    local ctx=require 'src.ui.controls'
+    local w,h=math.min(box.w,WINDOW.w-48),math.min(box.h,WINDOW.h-48)
+    local area={x=(WINDOW.w-w)/2,y=(WINDOW.h-h)/2,w=w,h=h}
+    S.begin('audio-picker',area,{layer=ctx.layer.modal,px=12,py=12,fill=uiView.colors.panel,border=uiView.colors.edge})
+    S.row(38,{0.82,0.18})
+    S.label(self.caption)
+    if widgets.button(i18n:get('cancel')) then uiView.modal=false end
+    S.row(36,{0.15,0.69,0.16})
+    if widgets.button(i18n:get('parent folder')) then
+        nextDir=self.path:match('^(.+)/[^/]+$') or self.path:sub(1,1)=='/' and '/' or self.path
+        if nextDir:match('^%a:$') then nextDir=nextDir..'/' end
+    end
+    ui:edit('field',self.input)
+    if widgets.button(i18n:get('go')) then nextDir=self.input.value end
+    if #self.drives>0 then
+        S.row(28,#self.drives)
+        for _,drive in ipairs(self.drives) do if widgets.button(drive) then nextDir=drive end end
+    end
+    local p=S.current
+    local list={x=p.x,y=p.y,w=p.w,h=S.remaining()}
+    S.begin('files',list,{layer=ctx.layer.modal,scroll=true,px=4,py=4,step=37,border=uiView.colors.edge})
+    S.row(31,1)
+    if #self.entries==0 then S.label(i18n:get('no results')) end
+    for _,item in ipairs(self.entries) do
+        local folder=item.type=='directory'
+        if widgets.button(item.name..(folder and ' /' or '')) then
+            if folder then nextDir=join(self.path,item.name) else file=join(self.path,item.name) end
         end
     end
-    Nui:windowEnd()
+    S.finish()
+    S.finish()
     if nextDir and nextDir ~= '' then self:browse(nextDir) end
     if file then
         uiView.modal = false

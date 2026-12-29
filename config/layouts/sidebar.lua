@@ -1,9 +1,10 @@
+local viewport=require 'config.layouts.viewport'
 local top = require('config.layouts.editTool').y
 return {
-    x = 1220,
+    x = viewport.sidebar.x,
     y = top,
-    w = 400-20,
-    h = 900 - top,
+    w = viewport.sidebar.w,
+    h = viewport.h - top,
     headerH = 56,
     rowGap = 6,
     cols = 1,
@@ -11,10 +12,6 @@ return {
     links = {button = 36, gap = 8, padding = 6, margin = 10},
     custom_trans = {code_height = 240},
     track = {
-        x = 1250,
-        y = 0,
-        w = 150,
-        h = 100,
         range = {
             uiH = 26,
         },
@@ -23,10 +20,6 @@ return {
     },
     track_edit = {
         start_uiH = 25,
-        x = 1250,
-        y = 0,
-        w = 150,
-        h = 100,
         cols = 2,
         uiH = 38,
     },
@@ -50,12 +43,7 @@ return {
         cols = 3,
         uiH = 24,
         trans = {cols = 2,uiH = 24},
-        transFunc = {
-            x = 1220,
-            y = 800- 400+20 - 40,
-            w = 400-20-30,
-            h = 400-20,
-        }
+
     },
     note = {
         cols = 2,
@@ -64,12 +52,7 @@ return {
     events = {
         cols = 2,
         uiH = 24,
-        bezier = {
-            x = 1220,
-            y = 800- 400+20 - 40,
-            w = 400-20-30,
-            h = 400-20,
-        }
+
     },
     event_groups = {uiH = 24},
 }

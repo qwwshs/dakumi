@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 -- 事件组管理。组内事件使用编辑区的普通事件操作，侧边栏只负责进出编辑模式。
 local ChartService = require('src.services.chartService')
@@ -100,26 +101,26 @@ end
 
 function Ggroups:Nui()
     local height = self.layout.uiH
-    Nui:layoutRow('dynamic', height, 1)
+    S.row(height, 1)
     local editing = ChartService:isEditingEventGroup()
     if editing then
-        Nui:label(i18n:get('event_group.selected') .. ': ' .. editing)
+        S.label(i18n:get('event_group.selected') .. ': ' .. editing)
         if widgets.button(i18n:get('event_group.exit')) then
             self:exitGroup(true)
         end
         return
     end
 
-    Nui:label(i18n:get('event_group.list'))
+    S.label(i18n:get('event_group.list'))
     for _, name in ipairs(ChartService:getEventGroupNames()) do
         if widgets.button(name) then
             self:selectGroup(name)
             return
         end
     end
-    Nui:label(i18n:get('event_group.name'))
+    S.label(i18n:get('event_group.name'))
     ui:edit('field', self.nameInput)
-    Nui:layoutRow('dynamic', height, 2)
+    S.row(height, 2)
     if widgets.button(i18n:get('event_group.create')) then
         local name = self.nameInput.value
         if ChartService:getEventGroup(name) then
@@ -141,7 +142,7 @@ function Ggroups:Nui()
         else showError() end
     end
     if self.selectedName and ChartService:getEventGroup(self.selectedName) then
-        Nui:layoutRow('dynamic', height, 1)
+        S.row(height, 1)
         if widgets.button(i18n:get('event_group.delete')) then
             ChartService:deleteEventGroup(self.selectedName)
             self.selectedName = nil

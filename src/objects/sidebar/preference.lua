@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local selectBox = require 'src.ui.select'
 -- 谱面信息中的偏好字段。由上层统一保存，保持一次撤销。
 local ChartService = require("src.services.chartService")
@@ -15,15 +16,15 @@ function Gpreference:load()
     self.event_scale_v = {value = tostring(ChartService:getPreferenceField('event_scale') or 100)}
 end
 function Gpreference:Nui()
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:label(i18n:get"x_offset")
+    S.row(self.layout.uiH, self.layout.cols)
+    S.label(i18n:get"x_offset")
     ui:edit('field',self.x_offset_v)
-    Nui:label(i18n:get"event_scale")
+    S.label(i18n:get"event_scale")
     ui:edit('field',self.event_scale_v)
 
-    Nui:label(i18n:get('jump_mode'))
+    S.label(i18n:get('jump_mode'))
     selectBox.value(self.jumpMode,{i18n:get('jump_mode_current'),i18n:get('jump_mode_cumulative')})
-    Nui:label(i18n:get('jump_unit'))
+    S.label(i18n:get('jump_unit'))
     selectBox.value(self.jumpUnit,{i18n:get('jump_unit_beat'),i18n:get('jump_unit_ms')})
 end
 

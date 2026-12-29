@@ -1,23 +1,23 @@
 local ctx=require 'src.ui.controls'
 local widgets=require 'src.ui.widgets'
-local y=50
+local S=require 'src.ui.surface'
 mouse={x=40,y=55}
-Nui={widgetBounds=function() return 20,y,100,30 end,button=function() return false end,
-     checkbox=function() end,slider=function() end}
+FONT={normal={}}
 local flag={value=false}
 local volume={value=50}
 local function frame()
     ctx:begin('edit')
-    widgets.begin('settings',{x=20,y=40,w=100,h=100})
-    y=10
+    S.reset()
+    S.begin('settings',{x=20,y=40,w=100,h=100})
+    S.at(0,-30,100,30)
     widgets.button('hidden')
-    y=50
+    S.at(0,10,100,30)
     local clicked=widgets.button('save')
-    y=80
+    S.at(0,40,100,30)
     widgets.checkbox('toggle',flag)
-    y=110
+    S.at(0,70,100,30)
     widgets.slider(0,volume,100,1)
-    widgets.finish()
+    S.finish()
     return clicked
 end
 frame()
@@ -34,6 +34,15 @@ frame()
 ctx:release(500,500)
 frame()
 assert(volume.value==100)
+local menu=require 'config.layouts.menu'
+for _,size in ipairs({{1600,900},{1440,800},{1920,1080}}) do
+    local m=menu.fit(size[1],size[2])
+    local b=m.chartSelect
+    assert(b.y+b.rows*b.row<=b.actionsY)
+    assert(m.musicSelect.y+m.musicSelect.rows*m.musicSelect.row<=m.status)
+    assert(math.abs(b.columns[6].x+b.columns[6].w-b.x-b.w)<0.001)
+    assert(m.spectrum.x+m.spectrum.w==b.x+b.w)
+end
 local widths=0
 local font={getWidth=function(_,s) widths=widths+1; return #s end}
 local workspace=require 'src.objects.workspace'

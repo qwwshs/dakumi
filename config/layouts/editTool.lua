@@ -1,5 +1,6 @@
 local layout = require 'src.ui.layout'
-local width = 1220
+local width = require('config.layouts.viewport').sidebar.x
+local fields=layout.row(16,width-34,12,{728,-1,120})
 -- 歌名占据剩余空间，按钮命中与绘制共用逻辑坐标。
 local row=layout.row(0,width,0,{154,90,14,-1,12,42,8,54,18,135,78,21,96,84,100,10,116,18})
 local bands=layout.column(0,100,0,{56,-1})
@@ -15,5 +16,5 @@ return {
         {'preview', row[17].x, row[17].w, 'screen', 'preview'},
     },
     fieldY = bands[2].y+5, fieldH = 32, fieldW = 148, labelW = 43, stepW = 24, valueW = 46,
-    optionsX = 756, optionW = 314, effectX = 1082, effectW = 120,
+    optionsX = fields[2].x, optionW = fields[2].w, effectX = fields[3].x, effectW = fields[3].w,
 }

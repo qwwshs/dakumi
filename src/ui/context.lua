@@ -13,6 +13,7 @@ function Context:blur()
 end
 
 function Context:cancel()
+    self.focusPoint=nil
     self:blur()
     self.pressed, self.focused, self.hovered = nil, nil, nil
     self.queue = {}
@@ -35,6 +36,7 @@ function Context:begin(scope)
 end
 
 function Context:finish()
+    self.focusPoint=nil
     if not self.textSeen then self.text=nil end
     self.blurTarget=nil
     -- 隐藏或已销毁的控件不得在再次出现时触发旧操作。

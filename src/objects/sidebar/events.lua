@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local safeInput = require("src.utils.safeInput")
 --events界面
@@ -170,7 +171,7 @@ end
 
 
 function Gevents:Nui()
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+    S.row(self.layout.uiH, self.layout.cols)
 
     if (self.trans_expression.value:find("easing") or self.trans_expression.value:find("bezier") ) then
         if ui:imageButton(isImage.up) then
@@ -181,32 +182,32 @@ function Gevents:Nui()
             Gevents:down()
         end
     else
-        Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+        S.row(self.layout.uiH, self.layout.cols)
     end
 
     if widgets.button(i18n:get('do')) then
         self:eventsDo()
     end
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
+    S.row(self.layout.uiH, self.layout.cols)
 
-    Nui:label(i18n:get("quick_adjustments"))
+    S.label(i18n:get("quick_adjustments"))
     if widgets.slider(0,self.trans_type,2,1) then
         self:transToType()
     end
 
-    Nui:label(i18n:get("perturbation"))
+    S.label(i18n:get("perturbation"))
     ui:edit('field',self.perturbationv)
     self.perturbation = tonumber(self.perturbationv.value) or 0
 
-    Nui:label(i18n:get("from"))
+    S.label(i18n:get("from"))
     ui:edit('field',self.fromv)
     self.from = tonumber(self.fromv.value) or 0
     
-    Nui:label(i18n:get("to"))
+    S.label(i18n:get("to"))
     ui:edit('field',self.tov)
     self.to = tonumber(self.tov.value) or 0
     
-    Nui:label(i18n:get("trans_expression"))
+    S.label(i18n:get("trans_expression"))
     local _,c = ui:edit('field',self.trans_expression)
 
     if c then
@@ -216,10 +217,9 @@ function Gevents:Nui()
     local curveColor = settings.theme == 'light' and 0 or 1
     local oldR, oldG, oldB, oldA = love.graphics.getColor()
     love.graphics.setColor(curveColor,curveColor,curveColor,1)
-    local x = self.layout.bezier.x
-    local y = self.layout.bezier.y
-    local w = self.layout.bezier.w
-    local h = self.layout.bezier.h
+    S.row(math.max(80,math.min(S.current.w-8,S.remaining()-8)),1)
+    local x,y,w,h=S.next()
+    w,h=w-4,h-4
     local trans_y = 0
     local trans_y1 = 0
     for i = 0, 1, 0.01 do
@@ -229,13 +229,13 @@ function Gevents:Nui()
         pcall(function() trans_y1 = self.expression(i + 0.01) end)
         trans_y1 = trans_y1 or 0
         trans_y1 = trans_y1 * -h
-        Nui:line(w * i +x,trans_y + y + h,w * (i+0.01) +x,trans_y1 + y + h)
+        S:line(w * i +x,trans_y + y + h,w * (i+0.01) +x,trans_y1 + y + h)
     end
 
     --底线
-    Nui:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
+    S:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
     --侧线
-    Nui:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
+    S:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
     love.graphics.setColor(oldR,oldG,oldB,oldA)
 
 end

@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local AudioService = require('src.services.audioService')
 --chartInfo界面
@@ -22,7 +23,7 @@ local function editTextField(field)
 
     -- Do not allow invalid input from an OS clipboard or a malformed import to
     -- bring down the editor while Nuklear's native UTF-8 editor is running.
-    local ok, event, changed = pcall(Nui.edit, Nui, 'field', field)
+    local ok, event, changed = pcall(ui.edit, ui, 'field', field)
     if not ok then
         log('Skipped invalid chart-info text: ' .. sanitizeUtf8(event, 512))
         field.value = ''
@@ -94,19 +95,19 @@ end
 
 function GchartInfo:Nui()
     local accent = draw.hex(draw.colors.accent)
-    Nui:layoutRow('dynamic', self.layout.uiH, self.layout.cols)
-    Nui:label(i18n:get'chartor')
+    S.row(self.layout.uiH, self.layout.cols)
+    S.label(i18n:get'chartor')
     editTextField(self.chartor_v)
-    Nui:label(i18n:get'artist')
+    S.label(i18n:get'artist')
     editTextField(self.artist_v)
-    Nui:label(i18n:get'chart')
+    S.label(i18n:get'chart')
     editTextField(self.chart_name_v)
-    Nui:label(i18n:get'music')
+    S.label(i18n:get'music')
     editTextField(self.song_name_v)
-    Nui:label(i18n:get'offset(ms)')
+    S.label(i18n:get'offset(ms)')
     ui:edit('field',self.offset)
 
-    Nui:layoutRow('dynamic', 30, 1)
+    S.row(30, 1)
     if widgets.button(i18n:get(BpmMeasure:isBusy() and 'bpm_measure_busy' or 'bpm_measure')) and not BpmMeasure:isBusy() then
         BpmMeasure:start(function(bpm, offset)
             -- 仅更新测量字段，保留本页其它尚未保存的输入。
@@ -118,12 +119,12 @@ function GchartInfo:Nui()
         end)
     end
 
-    Nui:layoutRow('dynamic', 31, 1)
-    Nui:label(i18n:get('preference'), 'left', accent)
+    S.row(31, 1)
+    S.label(i18n:get('preference'), 'left', accent)
     preference:Nui()
 
-    Nui:layoutRow('dynamic', 32, {0.66,0.34})
-    Nui:label(i18n:get('bpmlist')..'   '..#self.bpmList, 'left', accent)
+    S.row(32, {0.66,0.34})
+    S.label(i18n:get('bpmlist')..'   '..#self.bpmList, 'left', accent)
     if widgets.button('+  '..i18n:get('add')) then
         local near = beat:toNearby(AudioService:getCurrentBeat())
         local entry = {
@@ -135,35 +136,35 @@ function GchartInfo:Nui()
         table.sort(self.bpmList, function(a,b) return position(a) < position(b) end)
         for i, item in ipairs(self.bpmList) do
             if item == entry then
-                Nui:groupSetScroll(self.listName, 0, (i-1)*2*(self.layout.bpmList.uiH+sidebar.layout.rowGap))
+                S.scroll[self.listName]=(i-1)*2*(self.layout.bpmList.uiH+sidebar.layout.rowGap)
                 break
             end
         end
     end
 
     local muted = draw.hex(draw.colors.muted)
-    Nui:layoutRow('dynamic', 20, self.layout.bpmList.cols)
-    Nui:label('#', 'centered', muted)
-    Nui:label('BPM', 'centered', muted)
-    Nui:label(i18n:get('beat'), 'centered', muted)
-    Nui:label(i18n:get('bpm.numerator'), 'centered', muted)
-    Nui:label(i18n:get('bpm.denominator'), 'centered', muted)
-    Nui:label('')
+    S.row(20, self.layout.bpmList.cols)
+    S.label('#', 'centered', muted)
+    S.label('BPM', 'centered', muted)
+    S.label(i18n:get('beat'), 'centered', muted)
+    S.label(i18n:get('bpm.numerator'), 'centered', muted)
+    S.label(i18n:get('bpm.denominator'), 'centered', muted)
+    S.label('')
 end
 
 function GchartInfo:NuiList()
     local layout = self.layout.bpmList
     local remove
     for i,v in ipairs(self.bpmList) do
-        Nui:layoutRow('dynamic', layout.uiH, layout.cols)
-        Nui:label(tostring(i))
+        S.row(layout.uiH, layout.cols)
+        S.label(tostring(i))
         ui:edit('field', v.bpm)
         ui:edit('field', v.beat[1])
         ui:edit('field', v.beat[2])
         ui:edit('field', v.beat[3])
-        if widgets.button(i18n:get('sub')) then remove = i end
-        Nui:layoutRow('dynamic', layout.uiH, 2)
-        Nui:label(i18n:get('linear_ramp_to_the_next'))
+        if widgets.button(i18n:get('sub'),'remove.'..i) then remove = i end
+        S.row(layout.uiH, 2)
+        S.label(i18n:get('linear_ramp_to_the_next'))
         v.rampChoice = v.rampChoice or {}
         v.rampChoice.value = v.linear_ramp + 1
         if require('src.ui.select').value(v.rampChoice, {'OFF', 'ON'}) then

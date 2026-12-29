@@ -1,3 +1,4 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 -- 工具栏效果编辑开关；复用五列布局、事件放置与属性页。
 local Chart=require('src.services.chartService')
@@ -46,7 +47,7 @@ function mode:Nui()
         self.previousLanes,self.previousClipboard=nil,nil
         clipboard.tab=table.copy(clipboard.meta)
     end
-    local x,y,w,h=Nui:widgetBounds()
+    local x,y,w,h=S.bounds()
     self.buttonBounds={x=x,y=y,w=w,h=h}
     if widgets.button(i18n:get(Chart:isEditingEffect() and 'effect_editor.exit' or 'effect_editor.enter')) then
         self:toggle()

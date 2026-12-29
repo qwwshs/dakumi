@@ -1,19 +1,20 @@
+local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local AudioService = require('src.services.audioService')
 --[[
     模块名: tabs
     描述: 标签页管理器，将右侧 edit 区域拆分为多个标签页窗口
     作者: qwwshs
-    依赖: object, Nui, play, track, ChartService, demoInEdit, messageBox, i18n
+    依赖: object, surface, play, track, ChartService, demoInEdit, messageBox, i18n
 
     功能:
     - 标签页窗口位于 editTool 下方（同长度同 x），拖动条窗口位于其下
     - 一个标签页 = 一个 edit 区域（宽度与 edit 区域相同）
     - + 添加标签页、X 关闭标签页、拖动排序（浏览器式）、双击修改标签页代表的轨道
     - 标签页与其 edit 窗口（轨道）的横坐标时刻保持一致（含拖动、换位与标签条滚动）；
-      edit 内容和遮罩由 demoInEdit 实例绘制，顶部位置条与底部信息板由 tabs 用 Nuklear 绘制
+      edit 内容和遮罩由 demoInEdit 实例绘制，顶部位置条与底部信息板由 tabs 用 自研面板 绘制
     - 每个标签页显示其轨道 note/x/w/lpos/rpos 的合并开关（同时控制可编辑与可复制）
-    - 标签页本体（背景/标题/关闭按钮/合并开关/轨道号输入框/+按钮）全部由 nuklear 绘制，
+    - 标签页本体（背景/标题/关闭按钮/合并开关/轨道号输入框/+按钮）全部由 自研面板 绘制，
       轨道号输入框内嵌在标签页标题行，输入内容清晰可见
     - 轨道 0 代表 track.track（跟随 editTool 选择的轨道）
     - 新建标签页自动分配谱面中未被占用的轨道；每个 edit 窗口顶部显示 x/w/lpos/rpos
@@ -34,7 +35,7 @@ tabs.layout = require 'config.layouts.tab'
 local infoFont = love.graphics.newFont('assets/fonts/LXGWNeoXiHei.ttf', 11)
 infoFont:setFilter('linear', 'nearest')
 
--- 标签页窗口有独立的 Nuklear 样式，需在每帧按当前主题取色。
+-- 标签页窗口有独立的 自研面板 样式，需在每帧按当前主题取色。
 local tabColors = {
     dark = {
         border = '#49454F', tab = '#211F26', activeTab = '#2B2930',
@@ -86,7 +87,6 @@ end
 
 -- 频率尺默认收起；展开状态跟随各标签页保存。
 local rulerExpanded = setmetatable({}, { __mode = 'k' })
-local rulerToggleBounds = {}
 
 --- 新建标签页（默认轨道 0 = 跟随 track.track）
 local function newTab(trackId)
@@ -117,21 +117,21 @@ function tabs:load()
     local ly = self.layout
     local wl = WINDOW or {}
     local pl = play and play.layout
-    local w = wl.w or 1600
-    local h = wl.h or 900
-    local contentW = (pl and (pl.x + pl.w)) or (w - 400 + 20)  -- 1600 - sidebar.w
+    local viewport=require 'config.layouts.viewport'
+    local h = wl.h or viewport.h
+    local contentW = pl and pl.x+pl.w or viewport.content.w
     local toolLayout = require 'config.layouts.editTool'
     local editToolH = toolLayout.h
     local editToolY = toolLayout.y
 
-    ly.tabBar = { x = 0, y = editToolY + editToolH, w = contentW, h = 70 }
-    ly.scroll = { x = 0, y = ly.tabBar.y + ly.tabBar.h, w = contentW, h = 22 }
+    ly.tabBar = { x = 0, y = editToolY + editToolH, w = contentW, h = viewport.tabH }
+    ly.scroll = { x = 0, y = ly.tabBar.y + ly.tabBar.h, w = contentW, h = viewport.scrollH }
     local regionTop = (pl and pl.y) or editToolY + editToolH + ly.tabBar.h + ly.scroll.h
     local regionH = h - regionTop
     ly.region = { y = regionTop, h = regionH }
-    ly.tabW = (pl and pl.edit and pl.edit.w) or 300
-    ly.demoW = (pl and pl.demo and pl.demo.w) or 900
-    ly.regionW = (pl and pl.w) or 1200
+    ly.tabW = (pl and pl.edit and pl.edit.w) or ly.tabW
+    ly.demoW = (pl and pl.demo and pl.demo.w) or ly.demoW
+    ly.regionW = (pl and pl.w) or contentW
 
     self.list = { newTab(0) }
     self.active = 1
@@ -340,39 +340,13 @@ function tabs:scrollToMouse()
 end
 
 -- ============================================================
--- nuklear 窗口
--- ============================================================
-
---- 透明窗口样式（仅边框，区域内容由 love.graphics 绘制）
-local function transparentWindow(colors)
-    return {
-        ['window'] = {
-            ['background'] = '#00000000',
-            ['fixed background'] = '#00000000',
-            ['border color'] = colors.border,
-            ['padding'] = { x = 0, y = 0 },
-            ['header'] = {
-                ['normal'] = '#00000000',
-                ['hover'] = '#00000000',
-                ['active'] = '#00000000',
-            },
-        },
-    }
+-- 轨道信息面板
+local function infoPanel(name,x,y,w,h,px,py,font)
+    local colors=currentTabColors()
+    S.begin(name,{x=x,y=y,w=w,h=h},{px=px,py=py,font=font,dx=4,gap=4,
+        fill=colors.info_background or draw.colors.panel,border=colors.info_border or draw.colors.edge})
 end
 
-local function editInfoStyle(padding)
-    local colors = currentTabColors()
-    return {
-        ['window'] = {
-            ['background'] = colors.info_background or draw.hex(draw.colors.panel),
-            ['fixed background'] = colors.info_background or draw.hex(draw.colors.panel),
-            ['border color'] = colors.info_border or draw.hex(draw.colors.edge),
-            ['padding'] = padding,
-        },
-    }
-end
-
--- 顶部显示轨道位置，底部显示其余信息；两块面板都由 Nuklear 绘制。
 local function drawEditInfo(tab, index, x, width)
     local trackId = tabs:getTabTrack(tab)
     local nowX, nowW = fEvent:get(trackId, AudioService:getCurrentBeat(), true)
@@ -388,45 +362,34 @@ local function drawEditInfo(tab, index, x, width)
     local narrow = width < 240
     local showRuler = not narrow and settings.spectrogram == 1 and settings.spectrogram_ruler ~= 0
     local expanded = rulerExpanded[rulerKey] == true
-    Nui:stylePush(editInfoStyle({ x = 3, y = 0 }))
-    Nui:styleSetFont(infoFont)
-    Nui:windowSetBounds(topName, x, topY, width, topHeight)
-    if Nui:windowBegin(topName, x, topY, width, topHeight, 'border', 'background') then
+    infoPanel(topName,x,topY,width,topHeight,3,1,infoFont)
+    do
         -- 横向滚动到边缘时只显示能完整放下的字段。
         local columns = width < 124 and 1 or narrow and 2 or 4
-        Nui:layoutRow('dynamic', 18, showRuler and 5 or columns)
-        Nui:label('X ' .. math.roundToPrecision(nowX, 100))
-        if columns >= 2 then Nui:label('W ' .. math.roundToPrecision(nowW, 100)) end
+        S.row(18, showRuler and 5 or columns)
+        S.label('X ' .. math.roundToPrecision(nowX, 100))
+        if columns >= 2 then S.label('W ' .. math.roundToPrecision(nowW, 100)) end
         if columns == 4 then
-            Nui:label('L ' .. math.roundToPrecision(leftPos, 100))
-            Nui:label('R ' .. math.roundToPrecision(rightPos, 100))
+            S.label('L ' .. math.roundToPrecision(leftPos, 100))
+            S.label('R ' .. math.roundToPrecision(rightPos, 100))
         end
         if showRuler then
-            widgets.button(expanded and '^' or 'v')
-            rulerToggleBounds[rulerKey] = {
-                x = x + width * 0.8, y = topY, w = width * 0.2, h = topHeight,
-                index = type(index) == 'number' and index or nil,
-            }
+            if widgets.button(expanded and '^' or 'v','expand') then
+                rulerExpanded[rulerKey]=not expanded
+                if type(index)=='number' then tabs.active=index end
+            end
         end
     end
-    Nui:windowEnd()
-    Nui:styleSetFont(FONT.normal)
-    Nui:stylePop()
+    S.finish()
 
     -- 频率控件紧贴位置栏下方；收起时不占编辑区域空间。
     if expanded and showRuler then
         local rulerY = topY + topHeight
         local rulerHeight = 32
         local rulerName = 'edit_spectrogram_ruler_' .. index
-        Nui:stylePush(editInfoStyle({ x = 3, y = 0 }))
-        Nui:styleSetFont(infoFont)
-        Nui:windowSetBounds(rulerName, x, rulerY, width, rulerHeight)
-        if Nui:windowBegin(rulerName, x, rulerY, width, rulerHeight, 'border', 'background') then
-            SpectrogramRuler:draw(Nui, x, width)
-        end
-        Nui:windowEnd()
-        Nui:styleSetFont(FONT.normal)
-        Nui:stylePop()
+        infoPanel(rulerName,x,rulerY,width,rulerHeight,3,1,infoFont)
+        SpectrogramRuler:draw(S,x,width)
+        S.finish()
     end
 
     -- 两侧读数从同一条底边开始。位置数值在顶端常驻，高度不足时不重复。
@@ -437,32 +400,30 @@ local function drawEditInfo(tab, index, x, width)
     local showState = height >= 76 and width >= 124
     local showPosition = height >= 138 and not narrow
     local rowsHeight = showPosition and 106 or showState and 50 or 24
-    Nui:stylePush(editInfoStyle({x=12,y=math.max(1,math.floor((height-rowsHeight)/2))}))
-    Nui:windowSetBounds(name, x, y, width, height)
-    if Nui:windowBegin(name, x, y, width, height, 'border', 'background') then
+    infoPanel(name,x,y,width,height,12,math.max(1,math.floor((height-rowsHeight)/2)))
+    do
         local title = i18n:get('track') .. '  ' .. trackId
         if trackName ~= '' then title = title..'    /    '..trackName end
         local compact = height < 76 and not narrow
-        Nui:layoutRow('dynamic', 22, compact and {0.56,0.44} or 1)
-        Nui:label(draw.fit(FONT.normal, title, (width-36)*(compact and 0.56 or 1)))
+        S.row(22, compact and {0.56,0.44} or 1)
+        S.label(draw.fit(FONT.normal, title, (width-36)*(compact and 0.56 or 1)))
         if compact then
-            Nui:label('W = 0    '..i18n:get(hidden and 'hide' or 'do_not_hide'), 'right')
+            S.label('W = 0    '..i18n:get(hidden and 'hide' or 'do_not_hide'), 'right')
         end
         if showState then
-            Nui:layoutRow('dynamic', 22, 2)
-            Nui:label(narrow and 'W = 0' or i18n:get('zero width'))
-            Nui:label(i18n:get(hidden and 'hide' or 'do_not_hide'), 'right')
+            S.row(22, 2)
+            S.label(narrow and 'W = 0' or i18n:get('zero width'))
+            S.label(i18n:get(hidden and 'hide' or 'do_not_hide'), 'right')
         end
         if showPosition then
-            Nui:layoutRow('dynamic', 22, 2)
-            Nui:label('X     ' .. math.roundToPrecision(nowX, 100))
-            Nui:label('W     ' .. math.roundToPrecision(nowW, 100))
-            Nui:label('L     ' .. math.roundToPrecision(leftPos, 100))
-            Nui:label('R     ' .. math.roundToPrecision(rightPos, 100))
+            S.row(22, 2)
+            S.label('X     ' .. math.roundToPrecision(nowX, 100))
+            S.label('W     ' .. math.roundToPrecision(nowW, 100))
+            S.label('L     ' .. math.roundToPrecision(leftPos, 100))
+            S.label('R     ' .. math.roundToPrecision(rightPos, 100))
         end
     end
-    Nui:windowEnd()
-    Nui:stylePop()
+    S.finish()
 end
 
 -- ============================================================
@@ -470,19 +431,16 @@ end
 -- ============================================================
 
 function tabs:update(dt)
-    rulerToggleBounds = {}
     local editing = ChartService:isEditingEventGroup()
     if editing then
         local ly = self.layout
         play.layout.demo.w = ly.demoW
         self.drag, self.scrollDrag = nil, false
         local name = 'event_group_edit_mode'
-        if Nui:windowBegin(name, ly.tabBar.x, ly.tabBar.y, ly.tabBar.w,
-            ly.tabBar.h, 'border', 'background') then
-            Nui:layoutRow('dynamic', ly.tabBar.h - 12, 1)
-            Nui:label(i18n:get('event_group.editing') .. ': ' .. editing)
-        end
-        Nui:windowEnd()
+        infoPanel(name,ly.tabBar.x,ly.tabBar.y,ly.tabBar.w,ly.tabBar.h,6,6)
+        S.row(ly.tabBar.h-12,1)
+        S.label(i18n:get('event_group.editing') .. ': ' .. editing)
+        S.finish()
         drawEditInfo({track = 0}, 'event_group', play.layout.edit.x, ly.tabW)
         return
     end
@@ -531,7 +489,7 @@ function tabs:update(dt)
         play.layout.demo.w = ly.regionW
     end
 
-    -- 空白边框由 draw 绘制，不能用整块 Nuklear 窗口覆盖原生编辑区域。
+    -- 空白边框由 draw 绘制，不能用整块 自研面板 窗口覆盖原生编辑区域。
     -- 透明窗口也会消费输入，导致谱面进度条和时间滚轮收不到事件。
     for i = 1, #self.list do
         self.list[i].editView.x = self:windowX(i)
@@ -544,88 +502,49 @@ function tabs:update(dt)
         if width >= 80 then drawEditInfo(tab, i, left, width) end
     end
 
-    -- 标签页窗口（标签页本体全部由 nuklear 绘制）
+    -- 标签页窗口（标签页本体全部由 自研面板 绘制）
     local closeIdx = nil -- 关闭按钮点击延迟到循环后处理，避免遍历中修改列表
-    for i = 1, #self.list do
+    local front=self.drag and self.drag.index or self:renamingIndex()
+    for order=1,#self.list do
+        local i=order
+        if front and order>=front then i=order==#self.list and front or order+1 end
         local tab = self.list[i]
         local name = 'tab' .. i
         local tx = self:windowX(i)
         local width = math.min(ly.tabW, ly.tabBar.x+ly.tabBar.w-tx)
-        if width < 80 or tx+width <= 0 then goto continue end
+        if width < 80 or tx+width <= 1 then goto continue end
         local bg = colors.tab
         if i == self.active then bg = colors.activeTab end
         if self.drag and i == self.drag.index then bg = colors.draggedTab end
-        Nui:stylePush({
-            ['window'] = {
-                ['background'] = bg,
-                ['fixed background'] = bg,
-                ['border color'] = colors.tabBorder,
-                ['padding'] = { x = 2, y = 2 },
-            },
-        })
-        Nui:windowSetBounds(name, tx + 1, ly.tabBar.y + 1, width - 2, ly.tabBar.h - 2)
-        if Nui:windowBegin(name, tx + 1, ly.tabBar.y + 1, width - 2, ly.tabBar.h - 2, 'border') then
-            widgets.begin(name,{x=math.max(tx,ly.tabBar.x),y=ly.tabBar.y,w=math.min(width,tx+width-ly.tabBar.x),h=ly.tabBar.h})
-            if tab.renaming then
-                -- 轨道号输入框（内嵌标题行，标签页背景不透明，内容清晰可见）
-                Nui:layoutRow('dynamic', ly.titleH - 6, {0.7,0.3})
-                if tab.focusRename then
-                    Nui:editFocus()
-                    Nui:editSetSelection(0, #tab.renameBuf.value)
-                    tab.focusRename = false
-                end
-                ui:edit('simple', tab.renameBuf)
-                if widgets.button(i18n:get('cancel')) then self:cancelRename() end
-            else
-                -- 标题 + 关闭按钮
-                Nui:layoutRow('dynamic', ly.titleH - 6, { (width - ly.closeW) / width, ly.closeW / width })
-                local str = ''
-                if tab.track == 0 then
-                    str = '    /    '..i18n:get('now_track')
-                end
-                Nui:label(i18n:get('track')..'  '..self:tabTitle(tab)..str)
-                if Nui:widgetIsHovered() then Nui:tooltip(i18n:get('track title hint')) end
-                Nui:stylePush({
-                    ['button'] = {
-                        ['normal'] = colors.close[1],
-                        ['hover'] = colors.close[2],
-                        ['active'] = colors.close[3],
-                    },
-                })
-                if widgets.button('x') then
-                    closeIdx = i
-                end
-                Nui:stylePop()
+        local left=math.max(tx+1,ly.tabBar.x)
+        local p=S.begin(name,{x=left,y=ly.tabBar.y+1,w=tx+width-1-left,h=ly.tabBar.h-2},
+            {fill=bg,border=colors.tabBorder,px=3,py=3,dx=3,gap=ly.gapH})
+        p.x,p.w=tx+4,width-8
+        if tab.renaming then
+            S.row(ly.titleH-6,{0.7,0.3})
+            if tab.focusRename then
+                p.focus=#tab.renameBuf.value
+                tab.focusRename=false
             end
-            -- 标题行与合并开关行之间的空隙
-            Nui:layoutRow('dynamic', ly.gapH, 1)
-            Nui:label('')
-            -- 合并开关行（编/复合并：同一开关同时控制可编辑与可复制）
-            Nui:layoutRow('dynamic', ly.rowH, 5)
-            for k = 1, 5 do
-                local lane = ly.lane[k]
-                local on = tab.edit[lane]
-                Nui:stylePush({
-                    ['button'] = {
-                        ['normal'] = on and colors.laneOn[1] or colors.laneOff[1],
-                        ['hover'] = on and colors.laneOn[2] or colors.laneOff[2],
-                        ['active'] = on and colors.laneOn[3] or colors.laneOff[3],
-                    },
-                })
-                local label = ChartService:isEditingEffect() and i18n:get('lane.'..lane) or lane
-                if widgets.button(label,lane) then
-                    tab.edit[lane] = not on
-                    tab.copy[lane] = tab.edit[lane]
-                end
-                if Nui:widgetIsHovered() and (lane == 'track_alpha' or lane == 'track_line_alpha') then
-                    Nui:tooltip(i18n:get(lane))
-                end
-                Nui:stylePop()
-            end
-            widgets.finish()
+            ui:edit('simple',tab.renameBuf)
+            if widgets.button(i18n:get('cancel')) then self:cancelRename() end
+        else
+            S.row(ly.titleH-6,{1-ly.closeW/width,ly.closeW/width})
+            local suffix=tab.track==0 and '    /    '..i18n:get('now_track') or ''
+            S.label(i18n:get('track')..'  '..self:tabTitle(tab)..suffix)
+            if widgets.button('x','close',colors.close) then closeIdx=i end
         end
-        Nui:windowEnd()
-        Nui:stylePop()
+        S.row(math.max(18,ly.tabBar.h-ly.titleH-ly.gapH-4),5)
+        for k=1,5 do
+            local lane=ly.lane[k]
+            local on=tab.edit[lane]
+            local label=ChartService:isEditingEffect() and i18n:get('lane.'..lane) or lane
+            if widgets.button(label,lane,on and colors.laneOn or colors.laneOff) then
+                tab.edit[lane]=not on
+                tab.copy[lane]=tab.edit[lane]
+            end
+        end
+        S.finish()
         ::continue::
     end
     if closeIdx then
@@ -638,37 +557,17 @@ function tabs:update(dt)
     local plusVisible = px+ly.plusW <= ly.tabBar.x+ly.tabBar.w
     local bx = plusVisible and (px + (self:isSingle() and ly.buttonPad*2 or ly.hitPad)) or -200
     local bp = ly.buttonPad
-    Nui:windowSetBounds('tabs_plus', bx, ly.tabBar.y + bp, ly.plusW - bp * 2, ly.tabBar.h - bp * 2)
-    Nui:stylePush(transparentWindow(colors))
-    if Nui:windowBegin('tabs_plus', bx, ly.tabBar.y + bp, ly.plusW - bp * 2, ly.tabBar.h - bp * 2) then
-        Nui:layoutRow('dynamic', ly.tabBar.h - bp * 2 - 2, 1)
-        Nui:stylePush({
-            ['button'] = {
-                ['normal'] = colors.plus[1],
-                ['hover'] = colors.plus[2],
-                ['active'] = colors.plus[3],
-            },
-        })
-        widgets.begin('tabs.add',ly.tabBar)
-        if widgets.button('+') then
-            self:addTab()
-        end
-        widgets.finish()
-        if Nui:widgetIsHovered() then Nui:tooltip(i18n:get('add tab')) end
-        Nui:stylePop()
-    end
-    Nui:windowEnd()
-    Nui:stylePop()
-
-    -- 拖拽中的标签页与重命名中的标签页保持在最上层
-    if self.drag then
-        Nui:windowSetFocus('tab' .. self.drag.index)
+    if bx>=0 then
+        local h=ly.tabBar.h-bp*2
+        S.begin('tabs.add',{x=bx,y=ly.tabBar.y+bp,w=ly.plusW-bp*2,h=h})
+        S.row(h,1)
+        if widgets.button('+','add',colors.plus) then self:addTab() end
+        S.finish()
     end
     local ri = self:renamingIndex()
     if ri then
         local tx = self:windowX(ri)
         self._renameRect = { x = tx, y = ly.tabBar.y, w = ly.tabW, h = ly.titleH }
-        Nui:windowSetFocus('tab' .. ri)
     else
         self._renameRect = nil
     end
@@ -676,18 +575,6 @@ function tabs:update(dt)
 end
 
 -- 展开按钮由主鼠标事件优先处理，避免点击被编辑区当作放置操作。
-function tabs:handleRulerToggleClick(x, y, button)
-    if button ~= 1 then return false end
-    for key, r in pairs(rulerToggleBounds) do
-        if x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then
-            rulerExpanded[key] = not rulerExpanded[key]
-            if r.index then self.active = r.index end
-            return true
-        end
-    end
-    return false
-end
-
 function tabs:draw()
     if ChartService:isEditingEventGroup() then return end
     --限制绘制范围，避免超过范围到sidebar区域
@@ -722,7 +609,7 @@ function tabs:draw()
         end
         if self.drag then order[#order + 1] = self.drag.index end
         for _, i in ipairs(order) do
-            -- 窗口内容与遮罩由 editView 实例绘制；顶部位置条由 Nuklear 处理。
+            -- 窗口内容与遮罩由 editView 实例绘制；顶部位置条由 自研面板 处理。
             -- 左缘再同步一次：+ 按钮新建标签页发生在 update 同步循环之后，当帧即需绘制
             local v = self.list[i]
             v.editView.x = self:windowX(i)
@@ -774,7 +661,7 @@ function tabs:mousepressed(x, y, button, istouch, presses)
     end
 end
 
--- 标题行属于场景手势，先于 Nuklear 窗口命中；关闭按钮和输入框仍沿用原生控件。
+-- 标题行处理拖动和双击，关闭按钮与输入框由控件处理。
 function tabs:handleTitleClick(x, y, button)
     if button ~= 1 or ChartService:isEditingEventGroup() then return false end
     if self:isRenaming() then

@@ -268,6 +268,7 @@ return {
     ['preference'] = '偏好',
     ['track'] = '轨道',
     ['break'] = '返回',
+    ['track_filter.empty'] = '没有匹配的轨道',
     ['track_filter.title'] = '轨道筛选',
     ['track_filter.current'] = '当前轨道',
     ['track_filter.edit_current'] = '编辑当前轨道',
