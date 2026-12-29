@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "info": {
+    "song_name": "星轨练习曲",
+    "chart_name": "练习 01",
+    "artist": "Dakumi",
+    "chartor": "Dakumi"
+  },
+  "bpm_list": [{ "beat": [0, 0, 1], "bpm": 120, "linear_ramp": 0 }],
+  "offset": 0,
+  "preference": { "x_offset": 0, "event_scale": 100, "jump_mode": "current", "jump_unit": "beat" },
+  "track": {
+    "4": { "name": "主轨", "start_x": 50, "start_w": 20 }
+  },
+  "note": [
+    { "track": 4, "type": "note", "beat": [1, 0, 1] },
+    { "track": 4, "type": "wipe", "beat": [2, 0, 1] },
+    { "track": 4, "type": "hold", "beat": [3, 0, 1], "beat2": [4, 0, 1] }
+  ],
+  "event": [
+    {
+      "track": 4, "type": "x", "beat": [1, 0, 1], "beat2": [5, 0, 1],
+      "from": 50, "to": 70,
+      "trans": { "type": "bezier", "trans": [0.4, 0, 0.6, 1] }
+    }
+  ],
+  "effect": [
+    {
+      "track": 4, "type": "track_line_alpha", "beat": [1, 0, 1], "beat2": [5, 0, 1],
+      "from": 100, "to": 20,
+      "trans": { "type": "bezier", "trans": [0.4, 0, 0.6, 1] }
+    }
+  ]
+}

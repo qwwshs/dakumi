@@ -9,22 +9,25 @@ Dakumi 是 qwwshs 使用 LÖVE 制作的 TAKUMI³ 饭制谱面编辑器。支持
 
 ## 下载与使用
 
-从 [GitHub Releases](https://github.com/qwwshs/dakumi/releases) 下载并完整解压发行包，Windows 下运行 `dakumi.exe`。保留同目录的运行库与资源文件。拖入 `wav`、`mp3` 或 `ogg` 音乐会创建歌曲和空谱面；选择歌曲后可拖入 `json` / `d3` 谱面及背景图片。
+从 [GitHub Releases](https://github.com/qwwshs/dakumi/releases) 下载并完整解压发行包，Windows 下运行 `dakumi.exe`。保留同目录的运行库与资源文件。在曲库点「导入」或拖入音频创建歌曲。第一次制谱可跟着[四拍练习](readme/README.md)放音符、移动轨道，再按 `Tab` 预览效果。已有音频时也可以直接导入[练习谱](readme/examples/dakumi-practice.json)。
 
 用户数据在程序基础目录的 `users/` 中。更新程序前请备份整个目录，以及外部 `plugins/`、`defaultBezier.txt`。QQ 交流与反馈群：`865149292`。
 
 ## 文档入口
 
-文档按当前源码整理；发行包若较旧，可能没有部分功能。
+第一次使用可以按[快速上手](readme/README.md) → [对齐音乐](readme/timing.md) → [谱面编辑](readme/basic_edit.md)的顺序读。喜欢一次读完的谱师可以看[使用说明书](readme/edit_manual.md)。文档按 `aifix` 开发版整理，较旧的发行包可能缺少部分功能。
 
 | 内容 | 文档 |
 | --- | --- |
-| 使用、导入、保存与恢复 | [文档首页](readme/README.md) |
-| 编辑器操作和默认快捷键 | [编辑手册](readme/edit_manual.md) |
+| 第一次制谱、保存与恢复 | [快速上手](readme/README.md) · [常见问题](readme/faq.md) |
+| 音频、封面与已有谱面 | [导入歌曲与谱面](readme/import.md) · [Takana 导入](readme/takana_import.md) |
+| 工程、界面、谱面格式与附录 | [使用说明书](readme/edit_manual.md) · [快捷键](readme/edit_manual.md#五快捷键汇总) · [缓动函数表](readme/edit_manual.md#六缓动函数表) |
+| 设置轨道与调整时间 | [轨道初始值](readme/track_start_values.md) · [偏移时值](readme/time_offset.md) |
+| 流速、跳跃、轨道和边线不透明度、旋转 | [轨道效果](readme/track_effect.md) |
 | 事件组的制作与放置 | [事件组](readme/event_groups.md) |
 | 用 Lua 编写变化曲线 | [自定义过渡](readme/custom_trans.md) |
 | 主题、图片与九宫格 | [主题自定义](readme/theme.md) |
-| 声纹图设置与频率尺 | [声纹图](readme/spectrogram_manual.md) |
+| 声纹图设置与频率尺 | [声纹图](readme/spectrogram_manual.md) · [分离声部](plugins/demucs/README.md) |
 | 开发环境与回归检查 | [开发入门](DEVELOPMENT.md) |
 | 分层、谱面格式、服务与通知 | [开发者指南](DEVELOPER_GUIDE.md) |
 | 全部服务职责与接口 | [服务索引](readme/服务索引.md) |
@@ -66,5 +69,3 @@ copy /b love.exe+dakumi.love dakumi.exe
 主要依赖：[LÖVE](https://github.com/love2d/love)、[LÖVE-Nuklear](https://github.com/keharriso/love-nuklear)、[LXGW Neo XiHei](https://github.com/lxgw/LxgwNeoXiHei)、[dkjson](https://github.com/LuaDist/dkjson)、[serpent](https://github.com/pkulchenko/serpent)、[lua-yaml](https://github.com/exosite/lua-yaml)、[moonshine](https://github.com/vrld/moonshine)、[hump](https://github.com/vrld/hump)、[lovefft](https://github.com/Gennadiyev/lovefft)、[fileselect](https://github.com/bili-fule/fileselect)。单次 BPM / offset 测量参考 [qwwshs/bpm](https://github.com/qwwshs/bpm)。
 
 项目使用 [MIT 许可](LICENSE)。第三方依赖遵循各自的许可。
-
-元件毫秒位置调整见[偏移时值说明](readme/time_offset.md)。

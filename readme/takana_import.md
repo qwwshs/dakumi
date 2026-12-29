@@ -1,25 +1,43 @@
-# 导入 Takana 谱面
+# 导入 TAKANA³ 谱面
 
-在选曲界面拖入以下任一种文件：
+已经在 TAKANA³ 写好了一张谱，想换到 Dakumi 里接着写？先留好原工程，在曲库点「导入」，或者把文件拖进窗口。导入插件会生成一份 Dakumi JSON。之后你在 Dakumi 里保存，修改的也是这份新文件。
 
-JSON 会先按 Dakumi 原生谱面结构（`note`、`event`、`bpm_list` 及字段合法性）检测。通过时使用原生入口；不通过才交给导入插件审核。核心不检查 Takana 的 `components`，该格式判断只由 Takana 插件执行。
+## 我该拖哪一个文件？
 
-- `.t3pkg`：按 ZIP 读取工程，导入谱面、音频和可选封面。
-- `.t3proj`：读取同目录的工程文件，文件名称遵循项目配置。
-- `.json` / `.editing.json`：导入这张具体难度谱面，并尝试读取同目录的工程配置、偏好、歌曲信息、音频和封面。
+- 拿到的是 **`.t3pkg`**，直接拖整个包。里面的谱面、音频和封面会一起读取。压缩包的最外层可以是工程本身，也可以多套一层文件夹。包里有几个工程时请分开导入。
+- 已经有完整的工程文件夹，拖 **`.t3proj`**。同目录下的文件会按工程配置读取，保留它们原来的名字和位置。
+- 想点名导入某个难度，就拖那张谱的 **`.json` 或 `.editing.json`**。别把它单独移走，插件还要到旁边找工程配置、偏好、歌曲信息、音乐和封面。
 
-工程和压缩包优先选择 `preference.yaml` 的 `difficulty`；该难度不存在时，从 Normal 到 Ravage 选择首张可用谱面。相同难度同时有编辑版和发布版时，优先 `.editing.json`。要导入其他难度，直接拖入对应 JSON。
+工程带有可读取的音频时，可以直接从空曲库导入。只有难度数据时，请先导入对应音乐，在曲库选中它再拖入谱面。
 
-所有元件的时间从 Takana 毫秒转换为拍，再吸附到最近的 **1/256 拍**。过短的 Hold 至少保留 1/256 拍；轨道结束后以零宽事件隐藏。轨道的横坐标按 Takana 游戏边界 `-4.5…4.5` 映射到 Dakumi 默认位置 `0…100`。
+### 包里有几个难度，为什么只看见一个？
 
-缺少 `preference.yaml` 或没有 `bpmList` 时，使用 **120 BPM**，不从歌曲信息中的 `bpmDisplay` 推断。`bpmList` 的键以毫秒解释。Takana 的歌曲偏移转换为 Dakumi 毫秒偏移时取反。
+一次只导入一张谱。打开工程或压缩包时，插件优先读 `preference.yaml` 里 `difficulty` 指定的难度。找不到才从 Normal 到 Ravage 依次找第一张可用谱。同一难度有两个版本时，优先读 `.editing.json`。想换另一个难度，直接选它的 JSON。
 
-导入结果显式设置 `jump_unit = "ms"`、`jump_mode = "current"`。L/R 轨道使用 `start_lpos/start_rpos`，X/W 轨道使用 `start_x/start_w`；从第 0 拍开始的首段常值改存为初始属性，运动段仍保留 event。开始时间晚于第 0 拍的轨道初始为零宽，出现和结束隐藏的事件继续保留，避免提前显示或结束后残留。
+## 打开以后，先看这三个地方
 
-支持 v2/v3 嵌套物件、Tap、Slide、Hold、假音符、L/R 和 X/W 轨道、缓动缩写与两种编号、三次贝塞尔和图层顺序。Takana 的 In/Out 与数学缓动方向相反，导入时对应转换。缺少内置对应项、截取后的曲线及超调贝塞尔保存为 `custom_trans` 定义。
+### 第一拍和 BPM
 
-事件直观编辑的右键“切换过渡类型”已支持 `bezier → easings → custom → bezier`；`custom` 是事件字段中的类型名，`custom_trans` 是谱面的自定义曲线定义表。“下一种/上一种曲线”可切换自定义定义，切换可撤销。
+TAKANA³ 用毫秒记录物件时间。Dakumi 把它换成拍点，吸附到最近的 **1/256 拍**。特别短的 Hold 也至少保留 1/256 拍。歌曲的偏移值会取反，例如原来是 `240` 毫秒，导入后会看到 `-240`，无需再手动取反。
 
-导入通过现有插件入口保存为 Dakumi JSON；源工程与源压缩包不修改。压缩包可在根目录放工程文件，也可外包一层目录；多工程压缩包需分别导入。导入一次只选择一张难度谱面。
+插件按毫秒读取 `bpmList` 的键。缺少 `preference.yaml` 或 `bpmList` 时，先按 120 BPM 转换，不从 `bpmDisplay` 猜测。遇到这种情况，尽量找齐原工程的偏好文件再导入。只改导入后的 BPM，已经换算过的拍点也会跟着改变实际时间。
 
-格式参照 [TAKANA³ 使用说明书](https://blog.senolytics.top/2025/01/28/takana-cubic-instruction/)。自动验证见 `tests/takana_import.lua` 和 `tests/takana_import_love`。
+### 轨道的位置
+
+TAKANA³ 的左边界、中点和右边界分别是 `-4.5`、`0`、`4.5`，换到 Dakumi 的默认坐标就是 `0`、`50`、`100`。L/R 轨道对应 `start_lpos` 和 `start_rpos`，X/W 轨道对应 `start_x` 和 `start_w`。
+
+从第 0 拍就静止在原地的轨道，第一段常值会写进[轨道初始值](track_start_values.md)，真正开始移动的部分仍然能在事件列里找到。晚些才出现的轨道先保持零宽，出现时再展开，结束时通过零宽事件隐藏。
+
+### 过渡和跳跃
+
+导入支持 v2/v3 嵌套物件、Tap、Slide、Hold、假音符、两种轨道写法、图层顺序、缓动缩写和两套编号，以及三次贝塞尔曲线。
+
+TAKANA³ 的 In/Out 与这里的数学缓动方向相反，导入时会对应转换。内置缓动找不到对应项、只截取一段的曲线和超调贝塞尔，会保存在当前谱面的[自定义过渡](custom_trans.md)中。按 `CapsLock`，右键游玩区的「切换过渡类型」可以依次切到 `bezier`、`easings`、自定义过渡。用上一个或下一个曲线选项即可换定义，切换可以撤销。
+
+Jump 默认按毫秒和当前值读取，也就是 `jump_unit = "ms"` 和 `jump_mode = "current"`。按 `Tab` 进入预览，检查[跳跃效果](track_effect.md)。
+
+## 两种 JSON 会弄混吗？
+
+Dakumi 先检查 `note`、`event`、`bpm_list` 等原生字段和数据是否合法。符合原生结构就直接打开，否则才交给插件辨认。TAKANA³ 的 `components` 由导入插件识别。想了解原工程里的字段，可以对照 [TAKANA³ 使用说明书](https://blog.senolytics.top/2025/01/28/takana-cubic-instruction/)。
+
+导入测试见 `tests/takana_import.lua` 和 `tests/takana_import_love`。
