@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import zipfile
+from metadata import prepare
 
 target = os.environ['TARGET']
 win = target.startswith('windows')
@@ -16,7 +17,7 @@ shutil.copytree('i18n', root/'i18n')
 shutil.copy('defaultBezier.txt', root)
 for folder in ('assets', 'config', 'plugins', 'src'):
     shutil.copytree(folder, data/folder, ignore=shutil.ignore_patterns('*.dll', '*.so', '*.dylib', '__pycache__'))
-for f in ['main.lua', 'isRequire.lua', 'conf.lua', 'hit.ogg', 'icon.ico']:
+for f in ['main.lua', 'isRequire.lua', 'conf.lua', 'hit.ogg']:
     shutil.copy(f, data)
 ext = 'dll' if win else 'dylib' if mac else 'so'
 bridge = f'src/video/dakumi_video.{ext}'
@@ -32,12 +33,14 @@ if win:
     shutil.copy(runtime/'license.txt', root)
     shutil.copy('deps/SDL/LICENSE.txt', root/'SDL-LICENSE.txt')
     shutil.copy(runtime/'love.exe', root/'Dakumi.exe')
+    prepare(root, data, target)
     with zipfile.ZipFile(root/'Dakumi.exe', 'a', compression=zipfile.ZIP_DEFLATED) as z:
         for path in data.rglob('*'):
             if path.is_file():
                 z.write(path, path.relative_to(data))
     shutil.rmtree(data)
 else:
+    prepare(root, data, target)
     shutil.copytree('deps/media/source', root/'media-source')
     shutil.copy('scripts/build/media.sh', root/'media-source')
     if mac:
