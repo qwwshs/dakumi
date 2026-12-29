@@ -1,3 +1,5 @@
+local ctx
+local AudioService = require('src.services.audioService')
 local ChartService = require("src.services.chartService")
 
 local Gtakana = group:new('takana')
@@ -55,7 +57,7 @@ local function generateTakanaChart(frames)
             children = {},
             model = {
                 timeStart = 0,
-                timeEnd = math.floor(time.alltime * to_ms),
+                timeEnd = math.floor(AudioService:getDuration() * to_ms),
                 movement = {
                     left = { list = {}, type = "position" },
                     right = { list = {}, type = "position" },
@@ -70,7 +72,7 @@ local function generateTakanaChart(frames)
         local prev_lpos, prev_rpos = nil, nil
         local nowisfade = false
 
-        for istime = 0, time.alltime, 1 / frames do
+        for istime = 0, AudioService:getDuration(), 1 / frames do
             istime = math.roundToPrecision(istime, to_ms)
             local nowbeat = ChartService:toBeat(istime)
             local x, w = fEvent:get(istrack, nowbeat)
@@ -248,10 +250,10 @@ ravageChartFileName: ravage
 
 --- 渲染导出 UI 并执行导出
 function Gtakana:Nui()
-    Nui:label(i18n:get('frame_rate') .. ':' .. self.frames)
-    self.frames = Nui:slider(1, self.frames, 120, 1)
+    ctx.ui:label(ctx.i18n:get('frame_rate') .. ':' .. self.frames)
+    self.frames = ctx.ui:slider(1, self.frames, 120, 1)
 
-    if Nui:button(i18n:get('do')) then
+    if ctx.ui:button(ctx.i18n:get('do')) then
         -- 生成所有数据
         local takana = generateTakanaChart(self.frames)
         local songinfo, level, name = generateSongInfo()
@@ -290,7 +292,7 @@ function Gtakana:Nui()
         nativefs.write(ispath .. name .. '.json', dkjson.encode(takana, { indent = true }))
 
         -- 复制音频文件
-        if music then
+        if AudioService:getSource() then
             local ext = getFileExtension(menu.musicPath)
             nativefs.newFile(ispath .. 'music.' .. ext)
             nativefs.write(ispath .. 'music.' .. ext, nativefs.read(menu.musicPath))
@@ -316,7 +318,8 @@ return {
     description = '侧边栏 Takana 导出',
     target = 'edit/sidebar',
 
-    init = function(ctx)
+    init = function(context)
+        ctx = context
         sidebarRoom = ctx.root:findContainer('edit/sidebar')
         homeGroup = sidebarRoom:getGroup('nil')
         navigation = object:new('takana navigation')
@@ -330,12 +333,13 @@ return {
         homeGroup:addObject(navigation, 30)
     end,
 
-    destroy = function(ctx)
+    destroy = function()
         if homeGroup and navigation then homeGroup:deleteObject(navigation) end
         if sidebarRoom then
             if sidebarRoom.displayed_content == 'takana' then sidebarRoom:to('nil') end
             sidebarRoom:deleteGroup(Gtakana)
         end
         sidebarRoom, homeGroup, navigation = nil, nil, nil
+        ctx = nil
     end,
 }
