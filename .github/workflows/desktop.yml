@@ -121,12 +121,12 @@ jobs:
           cd "deps/verify/Dakumi-$TARGET"
           for file in love.app/Contents/MacOS/love love.app/Contents/Frameworks/*.framework/Versions/*/*; do
             if [[ -f "$file" && ! -L "$file" ]]; then
-              lipo -verify_arch x86_64 arm64 "$file"
+              lipo "$file" -verify_arch x86_64 arm64
               lipo -info "$file"
             fi
           done
           for file in nuklear.so src/video/dakumi_video.dylib; do
-            lipo -verify_arch x86_64 arm64 "$file"
+            lipo "$file" -verify_arch x86_64 arm64
             lipo -info "$file"
             codesign --verify --all-architectures "$file"
           done
