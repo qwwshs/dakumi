@@ -70,6 +70,25 @@ end
 function demoPlay:resetTraversal()
 end
 
+-- 放置工具只需判断是否点在音符上，重叠时由游玩区按轨道轮选。
+function demoPlay:hasNoteAt(x, y, at)
+    local now = AudioService:getCurrentBeat()
+    local positionBeat = editState.demoCaptured and at or now
+    for i = ChartService:getNoteCount(), 1, -1 do
+        local n = ChartService:getNote(i)
+        local first = n:getBeatValue()
+        local last = n:isHold() and n:getBeat2Value() or first
+        local top = settings.judge_line_y - (last-now)*denom.scale*100
+        if not n:isHold() then top = top-settings.note_height end
+        if last >= now and at >= first and y >= top then
+            local left, width = fTrack:to_play_track(fEvent:get(n:getTrack(), positionBeat))
+            local half = TrackPath.noteWidth(math.abs(width), 20)/2
+            if half > 0 and math.abs(x-left-width/2) <= half then return true end
+        end
+    end
+    return false
+end
+
 function demoPlay:draw()
     local sw = self.sw
     local sh = self.sh
@@ -241,11 +260,7 @@ function demoPlay:draw()
                 w = w * sw
 
                 x = x + w / 2
-                if math.abs(w) > spacing * 2 then   --增加间隙
-                    w = w - spacing * w / math.abs(w)
-                elseif math.abs(w) <= spacing * 2 and math.abs(w) > spacing then
-                    w = spacing * w / math.abs(w)
-                end
+                w = TrackPath.noteWidth(math.abs(w), spacing) * (w < 0 and -1 or 1)
                 x = x - w / 2
                 if isnote:isHold() and isnote:getBeatValue() <= nowBeat and isnote:getBeat2Value() > nowBeat then y = judgePos end     --hold头保持在线上
 

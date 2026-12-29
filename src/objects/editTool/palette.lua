@@ -8,13 +8,22 @@ local chart = require 'src.services.chartService'
 local palette = {active='select'}
 local left, height = 406, require('config.layouts.editTool').y
 local filterX = 1040
+local effectTypes = chart:getEffectLanes()
+local function effectLabelKey(kind)
+    return (kind=='track_alpha' or kind=='track_line_alpha') and kind or 'lane.'..kind
+end
+
 local function tools(effects)
-    local list = {
-        {'placeNote','Note','note'}, {'placeWipe','Wipe','wipe'}, {'placeHold','Hold','hold'},
-    }
+    local list = {}
     if effects then
-        list[#list+1] = {'placeEvent','Event'}
+        local widths = {scroll=74, jump=70, track_alpha=117, track_line_alpha=142, rotate=71}
+        for _,kind in ipairs(effectTypes) do
+            list[#list+1] = {kind,event=true,labelKey=effectLabelKey(kind),width=widths[kind]}
+        end
     else
+        list = {
+            {'placeNote','Note','note'}, {'placeWipe','Wipe','wipe'}, {'placeHold','Hold','hold'},
+        }
         for _, kind in ipairs(event_property_type) do
             list[#list+1] = {kind,kind:upper(),event=true}
         end
@@ -23,7 +32,7 @@ local function tools(effects)
     list[#list+1] = {'select'}
     local x = left
     for _, item in ipairs(list) do
-        item.x, item.width = x, effects and 96 or item.event and 54 or item[3] and 84 or 80
+        item.x, item.width = x, item.width or item.event and 54 or item[3] and 84 or 80
         x = x + item.width
     end
     return list
@@ -55,27 +64,32 @@ function palette:press(x,y)
 end
 
 function palette:use(x,y)
-    if self.active == 'select' or not play:mouseInPlay() or y > settings.judge_line_y
-        or play.pan or tabs:isRenaming() then return false end
+    if self.active == 'select' or not play:mouseInPlay() or play.pan or tabs:isRenaming() then return false end
     local index, lane = tabs:getLane(x,y)
-    if table.find(event_property_type, self.active) then
+    if lane and not tabs:isSingle() and not tabs.list[index].edit[lane] then return true end
+    -- 直观编辑先处理控制点，再由 play 选择曲线或切换轨道。
+    if not lane and state.demoCaptured then return self.active == 'delete' end
+    if self.active ~= 'delete' and play:editAt(x, y, index, lane, true) then return true end
+    if y > settings.judge_line_y then return self.active == 'delete' end
+    local effects = chart:isEditingEffect()
+    if (effects and chart:isEffectType(self.active)) or (not effects and table.find(event_property_type, self.active)) then
         local single = tabs:isSingle()
-        if not lane and not (single and play:mouseInDemo() and not state.demoCaptured) then return false end
-        if lane == 'note' or chart:isEditingEffect() then return true end
+        if not lane and not (single and play:mouseInDemo()) then return false end
+        if lane == 'note' then return true end
         if not single and not tabs.list[index].edit[self.active] then return true end
-        local value = not lane and math.roundToPrecision(fTrack:track_get_near_fence_x(), 1000) or nil
+        if sidebar.displayed_content == 'event' then sidebar:to('nil') end
+        -- 效果沿用所在拍的效果值，只有普通事件使用栅栏坐标。
+        local value = not effects and not lane and math.roundToPrecision(fTrack:track_get_near_fence_x(), 1000) or nil
         fEvent:place(self.active, y, single and track.track or tabs:getTabTrack(tabs.list[index]), value)
         return true
     end
-    if not lane and tabs:isSingle() and play:mouseInDemo() and not state.demoCaptured then
+    if not lane and tabs:isSingle() and play:mouseInDemo() then
         lane = 'note'
     end
     if not lane then return false end
-    if not tabs:isSingle() and not tabs.list[index].edit[lane] then return true end
     if lane == 'note' and (chart:isEditingEffect() or chart:isEditingEventGroup()) then return false end
-    local matches = self.active == 'placeEvent' and lane ~= 'note'
-        or self.active ~= 'placeEvent' and lane == 'note'
-    if self.active == 'delete' or matches then
+    if self.active == 'delete' or lane == 'note' then
+        if sidebar.displayed_content == 'event' then sidebar:to('nil') end
         input:runAction(self.active, edit.keypressed, edit, '')
     end
     return true
@@ -96,12 +110,6 @@ local function picture(item,x,y,color)
         skin.draw(item[3],isImage[item[3]],x,y-4,24,8)
     elseif item[1] == 'delete' then
         draw.icon('delete',x+12,y,color,17)
-    elseif item[1] == 'placeEvent' then
-        g.setColor(c.accent)
-        g.setLineWidth(2)
-        g.line(x+4,y+6,x+20,y-6)
-        g.circle('fill',x+4,y+6,3)
-        g.circle('fill',x+20,y-6,3)
     else
         for d=0,12,6 do
             for _,side in ipairs({0,16}) do
@@ -129,7 +137,7 @@ function palette:draw()
         if item.event then
             local tint = play.colors.eventInDemo[item[1]]
             draw.box(tint,x+5,height/2-7,3,14,1)
-            draw.text(item[2],x+9,height/2,color,FONT.normal,width-10,'center')
+            draw.text(item.labelKey and i18n:get(item.labelKey) or item[2],x+9,height/2,color,FONT.normal,width-10,'center')
         else
             picture(item,x+5,height/2,color)
             local label = item[2] or i18n:get(item[1]=='select' and 'box tool' or 'keybind.action.delete')
@@ -139,21 +147,26 @@ function palette:draw()
     love.graphics.pop()
 end
 
-local types = {'note','wipe','hold','event','event_group'}
+local normalTypes = {'note','wipe','hold','event','event_group'}
 local labels = {note='Note',wipe='Wipe',hold='Hold',event='Event'}
 local filter = require('src.utils.clipboard').boxTypes
 
 function palette:filterMenu()
-    local selected = {}
-    for _, kind in ipairs(types) do
-        if filter[kind] then selected[#selected+1] = labels[kind] or i18n:get('event groups') end
+    local effects = chart:isEditingEffect()
+    local types = effects and effectTypes or normalTypes
+    local options, selected = {i18n:get('box all')}, {}
+    for _,kind in ipairs(types) do
+        local label = effects and i18n:get(effectLabelKey(kind)) or labels[kind] or i18n:get('event groups')
+        options[#options+1] = label
+        if filter[kind] then selected[#selected+1] = label end
     end
-    local count = #selected
-    local title = count == #types and i18n:get('box all') or count == 0 and i18n:get('box none')
-        or count <= 2 and table.concat(selected,' + ') or i18n:get('box types')..'  '..count..' / '..#types
     local x, w = filterX, 1200-filterX
-    local options={i18n:get('box all')}
-    for _,kind in ipairs(types) do options[#options+1]=labels[kind] or i18n:get('event groups') end
+    local count = #selected
+    local title = count == #types and options[1] or count == 0 and i18n:get('box none')
+        or count <= 2 and table.concat(selected,' + ')
+    if not title or FONT.normal:getWidth(title) > w-36 then
+        title = i18n:get('box types')..'  '..count..' / '..#types
+    end
     S.at(x,2,w,height-4)
     self.filterOpen=require('src.ui.select').field(self,title,options,function(i)
         if i==1 then return count==#types end
@@ -165,7 +178,7 @@ function palette:filterMenu()
             local kind=types[i-1]
             filter[kind]=not filter[kind]
         end
-    end,true)
+    end,true,effects and 184 or nil)
 end
 
 return palette

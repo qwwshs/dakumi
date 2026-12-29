@@ -1,6 +1,7 @@
 local S=require 'src.ui.surface'
 local widgets = require 'src.ui.widgets'
 local selectBox = require 'src.ui.select'
+local Picker = require 'src.objects.sidebar.transPicker'
 local TimeOffsetField = require('src.objects.timeOffsetField')
 local AudioService = require('src.services.audioService')
 local safeInput = require("src.utils.safeInput")
@@ -14,11 +15,10 @@ Gevent.timeOffsetV = TimeOffsetField.new()
 Gevent.transv = {value = '1,1,1,1'}
 Gevent.transType = {value = 1}
 Gevent.customName={value=''}
-Gevent.customChoice={value=1}
 Gevent.fromv = {value = '0'}
 Gevent.tov = {value = '0'}
 Gevent.bezier_index = {value = 1}
-Gevent.bezier = {}
+Gevent.bezier = Picker.presets
 Gevent.easings_index = {value = 1}
 Gevent.groupNameV = {value = ''}
 Gevent.groupChoice = {value = 1}
@@ -28,24 +28,31 @@ local Incoming_event --传入的事件
 local Incoming_event_before_arrival  --传入的事件 传入前
 local Incoming_event_index --传入的事件索引
 
-local meta_default_bezier = {
-    __index ={
-        {1,1,1,1}
-    
-    }
-}
-
-local bezier_file = io.open("defaultBezier.txt", "r")  -- 以只读模式打开文件
-if bezier_file then
-    local content = bezier_file:read("*a")  -- 读取整个文件内容
-    bezier_file:close()  -- 关闭文件
-    Gevent.bezier = safeInput.parseBezierPresets(content)
-end
-if type(Gevent.bezier) ~= "table" then
-    Gevent.bezier = {}
+-- 手填坐标和预设使用同一解析规则，允许直观编辑添加额外控制点。
+local function parsePoints(text)
+    local points = {}
+    for part in text:gmatch("[^,]+") do
+        points[#points+1] = tonumber(part) or 0
+    end
+    return points
 end
 
-setmetatable(Gevent.bezier,meta_default_bezier)
+local function loadTransition(self,v)
+    if self.transType.value == 1 then
+        local points = v:getTransData() or self.bezier[1]
+        self.transv.value = table.concat(points, ",")
+        self.bezier_index.value = transIndex.bezier
+        for i,preset in ipairs(self.bezier) do
+            if table.eq(preset,points) then self.bezier_index.value = i; break end
+        end
+    elseif self.transType.value == 2 then
+        local index = tonumber(v:getEasings()) or 1
+        self.easings_index.value = easings[index] and index or 1
+        self.transv.value = tostring(self.easings_index.value)
+    else
+        self.customName.value = v:getCustomTrans()
+    end
+end
 
 function Gevent:to(event_index)
     Incoming_event_index = event_index
@@ -63,118 +70,48 @@ function Gevent:to(event_index)
     end
     self.flipH.value = v:getFlipHorizontally() == 1
     self.flipV.value = v:getFlipVertically() == 1
-    self.customName.value=v:getCustomTrans()
-    self.transv.value = ''
-    if v:getTransType() == 'bezier' then
-        self.transType.value = 1
-        self.transv.value = table.concat(v:getTransData(), ",")
-    elseif v:getTransType() == 'easings' then
-        self.transType.value = 2
-        self.transv.value = tostring(v:getEasings())
-        self.easings_index.value = v:getEasings()
-    end
-    if v:getTransType()=='custom' then
-        self.transType.value=3
-        self.customName.value=v:getCustomTrans()
-    end
+    self.transType.value = ({bezier=1, easings=2, custom=3})[v:getTransType()] or 1
+    loadTransition(self,v)
     -- 打开页面事务：页面期间的实体修改（含拖拽）全部累积，leave 时合并为一条记录
     ChartService:beginChange()
 end
 
-function Gevent:transTypeIsBezier()
-    S.label(i18n:get("trans"))
-    ui:edit('field',self.transv)
-    local changed = widgets.slider(1,self.bezier_index,#self.bezier,1)
-    if changed then
-        transIndex.bezier = self.bezier_index.value
-    end
+local function stepButtons(self,index,count)
+    S.row(self.layout.uiH, self.layout.trans.cols)
+    local before = index.value
+    if ui:imageButton(isImage.add) then index.value = math.min(index.value+1,count) end
+    if ui:imageButton(isImage.sub) then index.value = math.max(index.value-1,1) end
+    return before ~= index.value
+end
 
+function Gevent:transTypeIsBezier()
+    Picker.field('bezier',parsePoints(self.transv.value),function(points,i)
+        self.bezier_index.value,transIndex.bezier = i,i
+        self.transv.value = table.concat(points,',')
+    end)
+    S.label(i18n:get('trans.points'))
+    ui:edit('field',self.transv)
+    S.row(self.layout.uiH, self.layout.trans.cols)
+    local changed = widgets.slider(1,self.bezier_index,#self.bezier,1)
     if widgets.button(i18n:get("endow")) then
         self.transv.value = table.concat(self.bezier[self.bezier_index.value],',')
     end
-
-    S.row(self.layout.uiH, self.layout.trans.cols)
-
-    if ui:imageButton(isImage.add) then
-        self.bezier_index.value = math.min(self.bezier_index.value + 1,#self.bezier)
+    if stepButtons(self,self.bezier_index,#self.bezier) or changed then
         transIndex.bezier = self.bezier_index.value
     end
-    if ui:imageButton(isImage.sub) then
-        self.bezier_index.value = math.max(self.bezier_index.value - 1,1)
-        transIndex.bezier = self.bezier_index.value
-    end
-
-    S.row(math.max(80,math.min(S.current.w-8,S.remaining()-8)),1)
-    local x,y,w,h=S.next()
-    w,h=w-4,h-4
-    local istrans = {}
-    local bezier_y
-    local bezier_y_end
-    for i in string.gmatch(self.transv.value, "[^,]+") do
-        local value = tonumber(i) or 0
-        table.insert(istrans,value)
-    end
-    -- 日间背景上用黑色曲线，深色模式保持白色。
-    local curveColor = settings.theme == 'light' and 0 or 1
-    local oldR, oldG, oldB, oldA = love.graphics.getColor()
-    love.graphics.setColor(curveColor,curveColor,curveColor,1)
-    for i = 1,100 do --曲线绘制
-        bezier_y = bezier(1,100,y + h,y,istrans,i) or 0
-        bezier_y_end = bezier(1,100,y + h,y,istrans,i + 1) or 0
-        S:line(w/100 * i +x,bezier_y,w/100 * (i+1) +x,bezier_y_end)
-    end
-    --当前的bezier
-    love.graphics.setColor(curveColor,curveColor,curveColor,0.5)
-    for i = 1,100 do --曲线绘制
-        bezier_y = bezier(1,100,y + h,y,self.bezier[self.bezier_index.value],i) or 0
-        bezier_y_end = bezier(1,100,y + h,y,self.bezier[self.bezier_index.value],i + 1) or 0
-        S:line(w/100 * i +x,bezier_y,w/100 * (i+1) +x,bezier_y_end)
-    end
-    --底线
-    S:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
-    --侧线
-    S:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
-    love.graphics.setColor(oldR,oldG,oldB,oldA)
+    Picker.preview('bezier',parsePoints(self.transv.value),self.bezier[self.bezier_index.value])
 end
 
 function Gevent:transTypeIsEasings()
+    Picker.field('easings',self.easings_index.value,function(index)
+        self.easings_index.value = index
+    end)
+    S.row(self.layout.uiH,1)
     widgets.slider(1,self.easings_index,#easings,1)
+    stepButtons(self,self.easings_index,#easings)
     self.transv.value = tostring(self.easings_index.value)
     transIndex.easings = self.easings_index.value
-
-    S.row(self.layout.uiH, self.layout.trans.cols)
-
-    if ui:imageButton(isImage.add) then
-        self.easings_index.value = math.min(self.easings_index.value + 1,#easings)
-        self.transv.value = tostring(self.easings_index.value)
-        transIndex.easings = self.easings_index.value
-    end
-    if ui:imageButton(isImage.sub) then
-        self.easings_index.value = math.max(self.easings_index.value - 1,1)
-        self.transv.value = tostring(self.easings_index.value)
-        transIndex.easings = self.easings_index.value
-    end
-
-    S.row(math.max(80,math.min(S.current.w-8,S.remaining()-8)),1)
-    local x,y,w,h=S.next()
-    w,h=w-4,h-4
-    local istrans = self.easings_index
-    local easings_y
-    local easings_y_end
-    local curveColor = settings.theme == 'light' and 0 or 1
-    local oldR, oldG, oldB, oldA = love.graphics.getColor()
-    love.graphics.setColor(curveColor,curveColor,curveColor,1)
-    for i = 1,100 do --曲线绘制
-        easings_y = (y+h - h*easings[self.easings_index.value](i/100)) or 0
-        easings_y_end = (y+h - h*easings[self.easings_index.value]((i + 1)/100)) or 0
-        S:line(w/100 * i +x,easings_y,w/100 * (i+1) +x,easings_y_end)
-    end
-    --底线
-    S:polygon('fill',x,y + h,x + w,y + h,x + w,y + h+3,x,y + h+3)
-    --侧线
-    S:polygon('fill',x + w,y,x + w,y + h,x + w+3,y + h,x + w+3,y)
-    love.graphics.setColor(oldR,oldG,oldB,oldA)
-
+    Picker.preview('easings',self.easings_index.value)
 end
 
 function Gevent:Nui()
@@ -211,31 +148,20 @@ function Gevent:Nui()
     S.row(self.layout.uiH, self.layout.trans.cols)
     S.label(i18n:get("trans_type"))
     if selectBox.value(self.transType,{'bezier','easings',i18n:get('custom_trans.title')}) then
-        if self.transType.value == 1 then
-            self.transv.value = table.concat(Incoming_event:getTransData(), ",")
-        elseif self.transType.value == 2 then
-            self.transv.value = tostring(Incoming_event:getEasings())
-            self.easings_index.value = Incoming_event:getEasings()
-        end
+        loadTransition(self,Incoming_event)
     end
 
-
-    S.row(self.layout.uiH, self.layout.trans.cols)
+    S.row(self.layout.uiH, self.layout.trans.field)
+    S.label(i18n:get('trans'))
     if self.transType.value == 1 then
         self:transTypeIsBezier()
     elseif self.transType.value == 2 then
         self:transTypeIsEasings()
-    elseif self.transType.value==3 then
-        local names=ChartService:getCustomTransNames()
-        local choices={i18n:get('custom_trans.none')}
-        self.customChoice.value=1
-        for i,name in ipairs(names) do
-            choices[#choices+1]=name
-            if name==self.customName.value then self.customChoice.value=i+1 end
-        end
+    else
+        Picker.field('custom',self.customName.value,function(name) self.customName.value = name end)
         S.label(i18n:get('custom_trans.name'))
-        if selectBox.value(self.customChoice,choices) then self.customName.value=names[self.customChoice.value-1] or '' end
         ui:edit('field',self.customName)
+        Picker.preview('custom',self.customName.value)
     end
 end
 
@@ -280,11 +206,7 @@ function Gevent:applyFields() --更新信息
     end
 
     if v:getTransType() == 'bezier' then
-        local td = {}
-        for i in string.gmatch(self.transv.value, "[^,]+") do
-            local value = tonumber(i) or 0
-            table.insert(td, value)
-        end
+        local td = parsePoints(self.transv.value)
         if not table.eq(td, v:getTransData()) then v:setTransData(td) end
     elseif v:getTransType() == 'easings' then
         local value = tonumber(self.transv.value) or 1
@@ -299,6 +221,7 @@ function Gevent:NuiNext()
 end
 
 function Gevent:leave()
+    Picker.reset()
     local actionKey = self.historyAction or (ChartService:isEditingEffect() and 'history.edit_effect' or 'history.edit_event')
     self.historyAction = nil
     -- directEventEditing 拖拽期间每帧 sidebar:to 会刷新本页面：

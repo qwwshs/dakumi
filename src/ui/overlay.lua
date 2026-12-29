@@ -4,6 +4,15 @@ local layout = require 'src.ui.layout'
 local overlay = {}
 local pad=6
 
+-- 网格的首项始终在行首。可见数量和滚动范围按整行计算，末行允许留空。
+local function scrollGrid(p,rows,selected)
+    local cols=p.columns
+    local first=math.floor((p.first-1)/cols)+1+rows
+    first=layout.visible(first,math.ceil(#p.items/cols),p.visible/cols,
+        selected and math.ceil(selected/cols))
+    p.first=1+(first-1)*cols
+end
+
 function overlay.show(p)
     ctx:close()
     ctx.pressed=nil
@@ -11,22 +20,45 @@ function overlay.show(p)
     p.row=p.row or 30
     ctx.popup=p
     overlay.place(p)
+    if p.columns then scrollGrid(p,0,p.selected) end
 end
 
 function overlay.place(p)
     local bounds = p.fixed or layout.popup(p.anchor,p.width or p.anchor.w,
-        #p.items*p.row+2*pad,WINDOW.w,WINDOW.h)
+        math.ceil(#p.items/(p.columns or 1))*p.row+2*pad,WINDOW.w,WINDOW.h)
     p.bounds=bounds
     p.visible=math.max(1,math.floor((bounds.h-2*pad)/p.row))
-    p.first=math.max(1,math.min(p.first,#p.items-p.visible+1))
+    if p.columns then
+        local height=math.min(bounds.h,p.visible*p.row+2*pad)
+        if bounds.up then bounds.y=bounds.y+bounds.h-height end
+        bounds.h=height
+        p.visible=p.visible*p.columns
+        p.columnWidth=(bounds.w-2*pad)/p.columns
+        scrollGrid(p,0)
+    else
+        p.first=math.max(1,math.min(p.first,#p.items-p.visible+1))
+    end
     p.seen=true
+end
+
+function overlay.cell(p,i)
+    local b,gap,n=p.bounds,p.gap or 0,i-p.first
+    return b.x+pad+(n%p.columns)*p.columnWidth+gap/2,
+        b.y+pad+math.floor(n/p.columns)*p.row+gap/2,p.columnWidth-gap,p.row-gap
 end
 
 local function indexAt(p,x,y)
     local b=p.bounds
     if x<b.x or x>=b.x+b.w or y<b.y or y>=b.y+b.h then return end
     local top=y-b.y-pad
-    if p.fixed then
+    if p.columns then
+        local col=math.floor((x-b.x-pad)/p.columnWidth)
+        local i=p.first+math.floor(top/p.row)*p.columns+col
+        if col>=0 and col<p.columns and i>=p.first and i<p.first+p.visible and i<=#p.items then
+            local left,y0,w,h=overlay.cell(p,i)
+            if x>=left and x<left+w and y>=y0 and y<y0+h then return i end
+        end
+    elseif p.fixed then
         for i,item in ipairs(p.items) do
             if top>=item.top and top<item.top+p.row then return i end
         end
@@ -96,7 +128,10 @@ end
 function overlay.wheel(dy)
     local p=deepest(ctx.popup)
     if not p then return false end
-    if dy~=0 then
+    if p.columns and dy~=0 then
+        scrollGrid(p,dy>0 and -1 or 1)
+        p.cursor,p.down=nil,nil
+    elseif dy~=0 then
         p.first=p.first+(dy>0 and -1 or 1)*3
         p.first=math.max(1,math.min(p.first,#p.items-p.visible+1))
         p.cursor=nil
@@ -113,7 +148,17 @@ function overlay.key(key)
     end
     if key=='escape' then ctx:close(); return true end
     if p.fixed then return false end
-    if key=='down' or key=='up' then
+    if p.columns and (key=='down' or key=='up' or key=='left' or key=='right') then
+        local step=({down=p.columns,up=-p.columns,left=-1,right=1})[key]
+        local last=math.min(#p.items,p.first+p.visible-1)
+        local cursor=p.cursor or p.selected
+        if cursor and cursor>=p.first and cursor<=last then
+            p.cursor=math.max(1,math.min(#p.items,cursor+step))
+        else
+            p.cursor=step<0 and last or p.first
+        end
+        scrollGrid(p,0,p.cursor)
+    elseif key=='down' or key=='up' then
         p.cursor=math.max(1,math.min(#p.items,(p.cursor or (key=='up' and #p.items+1 or 0))+(key=='up' and -1 or 1)))
         p.first=math.max(1,math.min(p.cursor,math.max(p.first,p.cursor-p.visible+1)))
     elseif key=='right' and p.children and p.children[p.cursor] then
@@ -133,6 +178,11 @@ local function drawPanel(p)
     draw.clip(b.x+1,b.y+1,b.w-2,b.h-2)
     local hover=indexAt(p,mouse.x,mouse.y)
     for i=p.first,p.fixed and #p.items or math.min(#p.items,p.first+p.visible-1) do
+        if p.columns then
+            if hover==i then mouse.cursor='hand' end
+            p.drawItem(i,hover==i or p.cursor==i,overlay.cell(p,i))
+            goto continue
+        end
         local item=p.items[i]
         local y=b.y+pad+(p.fixed and item.top or (i-p.first)*p.row)
         local label,key=p.label(i)
@@ -159,9 +209,11 @@ local function drawPanel(p)
         if checked then draw.icon('check',b.x+18,y+p.row/2,c.accent,14) end
         draw.text(label,b.x+left,y+p.row/2,disabled and c.dim or c.text,FONT.normal,b.w-left-right-14)
         if key then draw.text(key,b.x+b.w-right-14,y+p.row/2,c.muted,FONT.normal,right,'right') end
+        ::continue::
     end
     if not p.fixed and #p.items>p.visible then
-        local scale=(b.h-2*pad)/#p.items
+        local cols=p.columns or 1
+        local scale=(b.h-2*pad)/(math.ceil(#p.items/cols)*cols)
         draw.box(c.dim,b.x+b.w-5,b.y+pad+scale*(p.first-1),3,scale*p.visible,1)
     end
     love.graphics.pop()

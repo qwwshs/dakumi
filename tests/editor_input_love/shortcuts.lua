@@ -267,6 +267,9 @@ return function(step, point, tapKey)
         local function place(b,offset)
             click(laneX+(offset or 0),Coord:toY(b))
         end
+        -- 半拍间距为 50 像素，让第二个放置点在第一张贴图上方的空白处。
+        local previousHeight = settings.note_height
+        settings.note_height = 25
         local count = Chart:getNoteCount()
         tool(1)
         place(1)
@@ -309,6 +312,7 @@ return function(step, point, tapKey)
         place(1.5,60)
         place(2)
         assert(not fNote:click(Coord:toY(2),1),'删除工具失败')
+        settings.note_height = previousHeight
         tool(9)
         assert(palette.active=='select')
         press(point,laneX,Coord:toY(0.75),1)
@@ -397,6 +401,166 @@ return function(step, point, tapKey)
         assert(fEvent:click('x',Coord:toY(3.05),1)==5,'相邻端点容差抢走了当前事件')
         assert(fEvent:click('x',Coord:toY(2.95),1)==4)
         print('PASS: 重叠事件的侧栏编辑、曲线、轨道取值、序列化及相邻端点选择')
+        sidebar:to('nil')
+        Chart:setChart({bpm_list={{bpm=120,beat={0,0,1}}},
+            track={['1']={start_x=50,start_w=30},['2']={start_x=50,start_w=30}},
+            note={{type='note',track=1,beat={1,0,1}},{type='wipe',track=1,beat={2,0,1}},
+                {type='hold',track=1,beat={3,0,1},beat2={4,0,1}},
+                {type='note',track=2,beat={1,0,1}}},
+            event={{type='x',track=1,beat={1,0,1},beat2={3,0,1},from=20,to=80,
+                trans={type='easings',easings=1,trans={0,0,1,1}}}}})
+        Chart:load()
+        play:updateTracks()
+    elseif step == 188 then
+        local palette = require 'src.objects.editTool.palette'
+        -- 两条轨道重叠，左侧音符不能拦截切轨，也不能让放置工具误放。
+        local function cycle(value,at)
+            for _,id in ipairs({2,1}) do
+                press(point,fTrack:to_play_track_x(value),Coord:toY(at),1)
+                release(1)
+                assert(track.track==id and sidebar.displayed_content~='note',
+                    palette.active..' 在游玩区点到音符后未轮选到轨道 '..id)
+                assert(fEvent.hold_type==0 and fNote.hold_type==0)
+                assert(#clipboard.tab.note==0 and #clipboard.tab.event==0)
+            end
+        end
+        local function hit(x,at,page,index)
+            press(point,x,Coord:toY(at),1)
+            release(1)
+            assert(sidebar.displayed_content==page and sidebar.incoming[1]==index,palette.active..' '..page)
+            assert(fEvent.hold_type==0 and fNote.hold_type==0)
+        end
+        for _,tool in ipairs({'placeNote','placeWipe','placeHold','x','w','lpos','rpos','select'}) do
+            palette:choose(tool)
+            hit(laneX,1+settings.note_height/200,'note',1)
+            hit(laneX+60,2,'event',1)
+            hit(laneX,2,'note',3)
+            hit(laneX,3.5,'note',4)
+            hit(fTrack:to_play_track_x(50),2,'event',1)
+            cycle(50,1)   -- Note
+            cycle(56,2)   -- Wipe，避开当前轨道的事件曲线
+            cycle(50,3.5) -- Hold 中段
+            assert(palette.active==tool and Chart:getNoteCount()==4 and Chart:getEventCount()==1)
+        end
+        -- 单击不选音符，仍能从 Hold 中间拖出选框。
+        press(point,fTrack:to_play_track_x(48),Coord:toY(3.25),1)
+        point(fTrack:to_play_track_x(52),Coord:toY(3.75))
+        release(1)
+        assert(clipboard.tab.pos=='play' and #clipboard.tab.note==1 and clipboard.tab.note[1]:isHold())
+        clipboard:clearSelection()
+        track:to('track',1)
+        palette:choose('x')
+        tapKey('capslock')
+        assert(directEventEditing.open)
+        hit(fTrack:to_play_track_x(50),2,'event',1)
+        cycle(56,2)
+        tapKey('capslock')
+        assert(not directEventEditing.open)
+        press(point,laneX+60,Coord:toY(3.1),1)
+        release(1)
+        assert(fEvent.hold_type==1,'事件端点外的空白应能放置')
+        palette:choose('placeHold')
+        press(point,laneX,Coord:toY(0.5),1)
+        release(1)
+        assert(fNote.hold_type==1)
+        hit(laneX+60,2,'event',1)
+        palette:choose('w')
+        press(point,laneX+120,Coord:toY(1),1)
+        release(1)
+        assert(fEvent.hold_type==1)
+        hit(laneX,1,'note',1)
+        tabs:addTab()
+        tabs.list[2].track=2
+        hit(tabs:windowX(2)+30,1,'note',2)
+        hit(tabs:windowX(1)+90,2,'event',1)
+        tabs:closeTab(2)
+        palette:choose('delete')
+        press(point,laneX+60,Coord:toY(2),1)
+        release(1)
+        assert(Chart:getEventCount()==0 and sidebar.displayed_content~='event')
+        press(point,laneX,Coord:toY(1),1)
+        release(1)
+        assert(Chart:getNoteCount()==3 and sidebar.displayed_content~='note')
+        print('PASS: 游玩区单击音符轮选轨道，编辑列点选属性，空白处放置，删除工具直接删除')
+        local palette = require 'src.objects.editTool.palette'
+        palette:choose('placeHold')
+        require('src.objects.editTool.effectMode'):toggle()
+        assert(palette.active=='select')
+    elseif step == 189 then
+        local palette = require 'src.objects.editTool.palette'
+        local function click(x,y)
+            press(point,x,y,1)
+            release(1)
+        end
+        local tools = {443,515,607,735,845}
+        local initial = {1,0,100,100,0}
+        for i,kind in ipairs({'scroll','jump','track_alpha','track_line_alpha','rotate'}) do
+            click(tools[i],16)
+            assert(palette.active==kind and fEvent.hold_type==0,kind)
+            -- 特意点下一列的空白处，最后一个效果在 Play 区放置。
+            local x = i==5 and 400 or laneX+i*play.layout.edit.interval
+            click(x,Coord:toY(1))
+            assert(fEvent.hold_type==1 and fEvent.local_event:getType()==kind)
+            click(x,Coord:toY(2))
+            local e = Chart:getEffect(i)
+            assert(Chart:getEffectCount()==i and e.type==kind and e.from==initial[i] and e.to==initial[i],kind)
+        end
+        click(laneX,Coord:toY(1.5))
+        assert(sidebar.displayed_content=='event' and Chart:getEvent(sidebar.incoming[1]):getType()=='scroll')
+        assert(Chart:getEffectCount()==5 and fEvent.hold_type==0)
+        click(918,16)
+        click(laneX,Coord:toY(1.5))
+        assert(Chart:getEffectCount()==4 and palette.active=='delete')
+        click(994,16)
+        assert(palette.active=='select')
+        click(tools[2],16)
+        click(laneX,Coord:toY(3))
+        assert(fEvent.hold_type==1)
+        click(tools[3],16)
+        assert(fEvent.hold_type==0 and palette.active=='track_alpha')
+        require('src.objects.editTool.effectMode'):toggle()
+        assert(palette.active=='select' and Chart:getNoteCount()==3 and Chart:getEventCount()==0)
+        click(448,16)
+        assert(palette.active=='placeNote')
+        print('PASS: 五种效果工具、跨列和预览区放置、单独编辑、删除及返回普通工具')
+        clipboard.boxTypes.event=false
+        require('src.objects.editTool.effectMode'):toggle()
+    elseif step == 191 or step == 200 or step == 205 then
+        press(point,1178,16,1)
+    elseif step == 192 or step == 195 or step == 198 or step == 201 or step == 206 then
+        release(1)
+    elseif step == 194 then
+        local menu=assert(require('src.ui.controls').popup)
+        assert(#menu.items==6 and menu.checked(1))
+        for i,key in ipairs({'lane.scroll','lane.jump','track_alpha','track_line_alpha','lane.rotate'}) do
+            assert(menu.items[i+1]==i18n:get(key) and menu.checked(i+1),key)
+        end
+        press(point,1080,51,1) -- 取消全部效果
+    elseif step == 197 then
+        for _,kind in ipairs(Chart:getEffectLanes()) do assert(not clipboard.boxTypes[kind]) end
+        press(point,1080,111,1) -- 只选跳跃
+    elseif step == 203 then
+        local function box(x)
+            press(point,x+5,Coord:toY(0.75),1)
+            point(x+play.layout.edit.interval*5-5,Coord:toY(2.25))
+            release(1)
+            assert(#clipboard.tab.event==1 and clipboard.tab.event[1]:getType()=='jump')
+        end
+        box(play.layout.edit.x)
+        tabs:addTab()
+        box(tabs:windowX(1))
+        tabs:closeTab(2)
+        local mode=require('src.objects.editTool.effectMode')
+        mode:toggle()
+        assert(not clipboard.boxTypes.event and clipboard.boxTypes.note and clipboard.boxTypes.event_group)
+        mode:toggle()
+        assert(clipboard.boxTypes.jump and not clipboard.boxTypes.rotate)
+        mode:toggle()
+    elseif step == 208 then
+        local menu=assert(require('src.ui.controls').popup)
+        assert(menu.items[2]=='Note' and menu.items[5]=='Event' and not menu.checked(5))
+        clipboard.boxTypes.event=true
+        print('PASS: 效果框选菜单、全选开关、单页和多页过滤、普通模式独立勾选')
         return true
     end
 end

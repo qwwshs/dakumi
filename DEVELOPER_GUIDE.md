@@ -257,6 +257,7 @@ Note（note/wipe/hold）、Event（含 event_group 实例）支持可选正数�
 - `putCustomTrans(name, source)` / `deleteCustomTrans(name)`：验证并通过事务写入字段，触发 `chart:mutated` 和提交事件，支持撤销重做。
 - `customTransition.evaluate(name,t)`：输入夹到 0–1，返回有限数值；失败时返回 t 和错误原因。
 - `customTransition.validate(source)`：编译并在多个 t 下检查；保存不会执行文件、模块或系统操作。
+- `customTransition.sample(source, steps)` 在独立的受限函数中等距计算包含两端的 `steps + 1` 个值。预览出错时返回 nil 和原因，播放缓存保持不变。事件页的选择与撤销回归见 `tests/editor_input_love/trans_picker.lua`。
 
 函数体在只读环境中运行，仅提供数学方法和少量基础函数。用户函数关闭 JIT 后，通过调试计数钩子限制指令并检查新增内存，退出时还原原钩子和字符串元表。脚本按名称与内容缓存，出错后停止执行；编辑脚本内容后重新编译。原生 `bezier` / `easings` 和编辑器其他模块继续使用原有 JIT。
 

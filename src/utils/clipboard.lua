@@ -10,7 +10,10 @@
 local clipboard = {}
 
 -- 框选范围独立于当前剪贴板，清空选区时保留筛选。
-clipboard.boxTypes = {note=true, wipe=true, hold=true, event=true, event_group=true}
+clipboard.boxTypes = {
+    note=true, wipe=true, hold=true, event=true, event_group=true,
+    scroll=true, jump=true, track_alpha=true, track_line_alpha=true, rotate=true,
+}
 
 function clipboard:canBoxSelect(item)
     local kind = item:getType()

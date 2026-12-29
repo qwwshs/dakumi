@@ -19,6 +19,13 @@ local function near(a,b) assert(math.abs(a-b)<1e-6,tostring(a)..' ~= '..tostring
 Chart:setChart({}); Chart:load()
 assert(Chart:putCustomTrans('平方','return t*t'))
 near(Custom.evaluate('平方',0.5),0.25)
+local preview=assert(Custom.sample(Chart:getCustomTrans('平方'),96))
+assert(#preview==97 and preview[1]==0 and preview[49]==0.25 and preview[97]==1)
+local partial='if t==0.125 then error("preview") end return t*t'
+assert(Chart:putCustomTrans('部分区间',partial))
+assert(not Custom.sample(partial,96))
+assert(not Custom.getError('部分区间'),'仅预览时的异常影响了播放缓存')
+near(Custom.evaluate('部分区间',0.5),0.25)
 near(Custom.evaluate('平方',-1),0); near(Custom.evaluate('平方',2),1)
 assert(Custom.validate('return math.sin(t * math.pi / 2)'))
 for _,source in ipairs({'while true do end','return os.execute("anything")','math.pi=0; return t',

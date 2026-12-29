@@ -6,6 +6,7 @@ return function(point)
     local saved = track.track
     Chart:setChart({bpm_list={{bpm=120,beat={0,0,1}}},
         track={['1']={start_w=20},['2']={start_x=50,start_w=20}},
+        note={{type='hold',track=1,beat={1,0,1},beat2={3,0,1}}},
         event={{track=1,type='x',beat={1,0,1},beat2={3,0,1},from=20,to=80,
             trans={type='easings',easings=1}}}})
     Chart:load()
@@ -22,9 +23,9 @@ return function(point)
     click(20,1,'head')
     assert(track.track==1)
     click(56,2)
-    assert(track.track==2 and sidebar.displayed_content~='event')
+    assert(track.track==2 and sidebar.displayed_content=='nil', '直观编辑中 Hold 拦截了切轨')
     click(56,2)
-    assert(track.track==1, '重叠轨道没有按鼠标所在拍轮选')
+    assert(track.track==1 and sidebar.displayed_content=='nil', '重叠轨道没有按鼠标所在拍轮选')
     -- 模拟按住左键，从事件头拖到最左侧栅栏附近。
     click(50,2)
     local oldFence, held = track.fence, love.mouse.isDown

@@ -49,6 +49,7 @@ return function(Chart, state, internal, dependencies)
         local values=require('src.services.effectService'):calculate({trackId},t)
         return values[trackId][kind=='rotate' and 'note_rotate' or kind] or 0
     end
+    function Chart:getEffectLanes() return table.copy(lanes) end
     function Chart:isEffectType(kind) return table.find(lanes,kind)~=false end
     function Chart:setEffectEditing(enabled)
         state.activeEffectEdit=enabled==true

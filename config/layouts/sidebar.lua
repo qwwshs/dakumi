@@ -42,7 +42,11 @@ return {
     event = {
         cols = 3,
         uiH = 24,
-        trans = {cols = 2,uiH = 24},
+        trans = {
+            cols = 2, field = {0.23, 0.77},
+            popupWidth = viewport.sidebar.w, gap = 6, row = 80, pointRow = 84,
+            columns = 4, nameColumns = 2, graphPadding = 12,
+        },
 
     },
     note = {
