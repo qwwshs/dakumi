@@ -1,3 +1,4 @@
+local TimeOffset = require('src.utils.timeOffset')
 local safeInput = require("src.utils.safeInput")
 --[[
     模块名: event (fEvent)
@@ -106,7 +107,7 @@ local function usableInner(inner)
             if value[i] ~= value[i] or math.abs(value[i]) == math.huge then return false end
         end
     end
-    return beat:get(inner.beat2) > beat:get(inner.beat)
+    return TimeOffset.shiftBeat(inner.beat2, inner.time_offset) > TimeOffset.shiftBeat(inner.beat, inner.time_offset)
 end
 
 -- 组内时间按最早起点、最晚终点归一化；各属性沿用普通事件的插值与保持规则。
@@ -120,7 +121,7 @@ local function groupValues(instance, atBeat)
     local groupStart, groupEnd
     for _, inner in ipairs(groupData.event) do
         if usableInner(inner) then
-            local first, last = beat:get(inner.beat), beat:get(inner.beat2)
+            local first, last = TimeOffset.shiftBeat(inner.beat, inner.time_offset), TimeOffset.shiftBeat(inner.beat2, inner.time_offset)
             groupStart = groupStart and math.min(groupStart, first) or first
             groupEnd = groupEnd and math.max(groupEnd, last) or last
         end
@@ -133,9 +134,9 @@ local function groupValues(instance, atBeat)
     local selected = {}
     for _, inner in ipairs(groupData.event) do
         if usableInner(inner) then
-            local first = beat:get(inner.beat)
+            local first = TimeOffset.shiftBeat(inner.beat, inner.time_offset)
             if first <= innerBeat and (not selected[inner.type] or
-                first >= beat:get(selected[inner.type].beat)) then
+                first >= TimeOffset.shiftBeat(selected[inner.type].beat, selected[inner.type].time_offset)) then
                 selected[inner.type] = inner
             end
         end
@@ -145,7 +146,7 @@ local function groupValues(instance, atBeat)
     if scale == 0 then scale = 100 end
     local offset = ChartService:getPreferenceField('x_offset') or 0
     for kind, inner in pairs(selected) do
-        local first, last = beat:get(inner.beat), beat:get(inner.beat2)
+        local first, last = TimeOffset.shiftBeat(inner.beat, inner.time_offset), TimeOffset.shiftBeat(inner.beat2, inner.time_offset)
         local fraction = innerBeat >= last and 1 or (innerBeat - first) / (last - first)
         local value = inner.from + (inner.to - inner.from) * innerTransition(inner, fraction)
         local normalized = (value - (kind == 'w' and 0 or offset)) / scale
@@ -230,8 +231,8 @@ end
 -- @treturn table {值, beat, type}
 local function getValueFromChart(istrack, istype, isbeat)
     local result = {0, beat = 0, type = istype}
-    for i = ChartService:getEventCount(), 1, -1 do
-        local isevent = ChartService:getEvent(i)
+    for i = ChartService:getChartEventCount(), 1, -1 do
+        local isevent = ChartService:getChartEvent(i)
         if isevent:getTrack() == istrack and isevent:getType() == istype then
             local beat1 = isevent:getBeatValue()
             local beat2 = isevent:getBeat2Value() or beat1
@@ -483,7 +484,7 @@ end
 -- @tparam number|nil trackId 指定轨道（默认 track.track）
 -- @treturn boolean|nil 是否放置成功
 function event:place(eventType, pos, trackId)
-    if not table.find(event_type, eventType) then
+    if not table.find(event_type, eventType) and not (ChartService:isEditingEffect() and ChartService:isEffectType(eventType)) then
         log('event type is note')
         return
     end
@@ -519,7 +520,7 @@ function event:place(eventType, pos, trackId)
         event.hold_type = 1
 
         -- 起点位于已有事件组内部时立即拒绝。
-        for i = 1, ChartService:getTrackEventCount(event.local_event:getTrack(), 'event_group') do
+        for i = 1, (ChartService:isEditingEffect() and 0 or ChartService:getTrackEventCount(event.local_event:getTrack(), 'event_group')) do
             local existing = ChartService:getTrackEvent(event.local_event:getTrack(), 'event_group', i)
             if existing:getBeatValue() <= event.local_event:getBeatValue() and
                 event.local_event:getBeatValue() < existing:getBeat2Value() then
@@ -529,6 +530,11 @@ function event:place(eventType, pos, trackId)
             end
         end
 
+        if ChartService:isEditingEffect() then
+            local initial=ChartService:getEffectInitialValue(event.local_event:getTrack(),eventType,event.local_event:getBeatValue())
+            event.local_event:setFrom(initial)
+            event.local_event:setTo(initial)
+        end
         -- 将初始值设为当前位置的事件值
         local x, w = event:get(event.local_event:getTrack(), event.local_event:getBeatValue(), true)
         if eventType == "x" then

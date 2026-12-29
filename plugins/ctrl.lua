@@ -106,22 +106,15 @@ function ctrl:getPasteItems(flip, all)
 
     local to_beat = beat:toNearby(CoordinateService:yToBeat(mouse.y))
 
-    -- 确定基准 beat（取剪贴板中最早的内容）
-    local first_beat = { 0, 0, 4 }
-    if items.note[1] and items.event[1] then
-        if items.note[1]:getBeatValue() <= items.event[1]:getBeatValue() then
-            first_beat = items.note[1]:getBeat()
-        else
-            first_beat = items.event[1]:getBeat()
+    -- 粘贴平移基础节拍并保留毫秒偏移；不能用偏移后的排序猜测最早基础节拍。
+    local first_beat, firstValue
+    for _, kind in ipairs({'note', 'event'}) do
+        if kind ~= 'event' or copy_tab2.pos ~= 'play' or all or #items.note == 0 then
+            for _, item in ipairs(items[kind]) do
+                local value = beat:get(item:getBeat())
+                if not firstValue or value < firstValue then first_beat, firstValue = item:getBeat(), value end
+            end
         end
-    elseif items.note[1] then
-        first_beat = items.note[1]:getBeat()
-    elseif items.event[1] then
-        first_beat = items.event[1]:getBeat()
-    end
-
-    if items.note[1] and copy_tab2.pos == 'play' and not all then
-        first_beat = items.note[1]:getBeat()
     end
 
     -- 跨标签页粘贴：以鼠标所在标签页为锚点，按标签页下标整体平移。
@@ -257,10 +250,10 @@ function ctrl:draw(drawInTabs)
             local n = clipboard.tab.note[i]
             local ti = clipboard.tab.note_tabidx[i]
             if ti then
-                local y = CoordinateService:toY(n:getBeat())
+                local y = CoordinateService:toY(n:getBeatValue())
                 local y2 = y - note_h
                 if n:isHold() then
-                    y2 = CoordinateService:toY(n:getBeat2())
+                    y2 = CoordinateService:toY(n:getBeat2Value())
                 end
                 if y > 0 - note_h and y2 < WINDOW.h + note_h then
                     love.graphics.rectangle("fill", tabs:windowX(ti), y2, note_w, y - y2)
@@ -270,10 +263,10 @@ function ctrl:draw(drawInTabs)
     else
         for i = 1, #clipboard.tab.note do
             local n = clipboard.tab.note[i]
-            local y = CoordinateService:toY(n:getBeat())
+            local y = CoordinateService:toY(n:getBeatValue())
             local y2 = y - note_h
             if n:isHold() then
-                y2 = CoordinateService:toY(n:getBeat2())
+                y2 = CoordinateService:toY(n:getBeat2Value())
             end
             if n:getTrack() == track.track then
                 if y > 0 - note_h and y2 < WINDOW.h + note_h then
@@ -290,10 +283,10 @@ function ctrl:draw(drawInTabs)
             local n = clipboard.tab.note[i]
             local trackPos = all_track_pos[n:getTrack()]
             local x, w = fTrack:to_play_track(trackPos.x, trackPos.w)
-            local y = CoordinateService:toY(n:getBeat())
+            local y = CoordinateService:toY(n:getBeatValue())
             local y2 = y
             if n:isHold() then
-                y2 = CoordinateService:toY(n:getBeat2())
+                y2 = CoordinateService:toY(n:getBeat2Value())
             end
             if y < 0 - note_h then break end
             if math.intersect(y, y2, settings.judge_line_y + note_h, 0 - note_h) and
@@ -323,8 +316,8 @@ function ctrl:draw(drawInTabs)
                     end
                 end
                 if lane_k or e:getType() == 'event_group' then
-                    local y = CoordinateService:toY(e:getBeat())
-                    local y2 = CoordinateService:toY(e:getBeat2())
+                    local y = CoordinateService:toY(e:getBeatValue())
+                    local y2 = CoordinateService:toY(e:getBeat2Value())
                     local x_pos = tabs:windowX(ti) + play.layout.edit.interval *
                         (e:getType() == 'event_group' and 1 or lane_k - 1)
                     local width = e:getType() == 'event_group' and play.layout.edit.interval * 4 or note_w
@@ -337,8 +330,8 @@ function ctrl:draw(drawInTabs)
     else
         for i = 1, #clipboard.tab.event do
             local e = clipboard.tab.event[i]
-            local y = CoordinateService:toY(e:getBeat())
-            local y2 = CoordinateService:toY(e:getBeat2())
+            local y = CoordinateService:toY(e:getBeatValue())
+            local y2 = CoordinateService:toY(e:getBeat2Value())
             local x_pos = trackSequence:getRange(e:getType())
             if e:getTrack() == track.track then
                 if math.intersect(y, y2, 0 - note_h, WINDOW.h + note_h) then
@@ -398,10 +391,10 @@ function ctrl:drawPastePreview()
             x = play.layout.edit.x
         end
         if x then
-            local y = CoordinateService:toY(n:getBeat())
+            local y = CoordinateService:toY(n:getBeatValue())
             local y2 = y - note_h
             if n:isHold() then
-                y2 = CoordinateService:toY(n:getBeat2())
+                y2 = CoordinateService:toY(n:getBeat2Value())
             end
             if math.intersect(y, y2, WINDOW.h + note_h, -note_h) then
                 if is_tabs_paste then
@@ -436,8 +429,8 @@ function ctrl:drawPastePreview()
                 x = play.layout.edit.x
             end
             if x then
-                local y = CoordinateService:toY(e:getBeat())
-                local y2 = CoordinateService:toY(e:getBeat2())
+                local y = CoordinateService:toY(e:getBeatValue())
+                local y2 = CoordinateService:toY(e:getBeat2Value())
                 if math.intersect(y, y2, WINDOW.h + note_h, -note_h) then
                     if is_tabs_paste then
                         local r = tabs.layout.region
@@ -589,6 +582,7 @@ end
 -- @tparam number min_y_beat 最小 beat 值
 -- @tparam number max_y_beat 最大 beat 值
 local function selectInNoteTrack(min_y_beat, max_y_beat)
+    if ChartService:isEditingEffect() then return end
     for i = 1, ChartService:getNoteCount() do
         local n = ChartService:getNote(i)
         local isbeat = n:getBeatValue()
@@ -611,8 +605,11 @@ end
 local function selectInEventTrack(x, start_x, min_y_beat, max_y_beat)
     for i = 1, ChartService:getEventCount() do
         local e = ChartService:getEvent(i)
-        local event_x_min, event_x_max = trackSequence:getRange(e:getType())
-        if math.intersect(x, start_x, event_x_min, event_x_max) then
+        local event_x_min,event_x_max
+        if trackSequence[e:getType()] or e:getType()=='event_group' then
+            event_x_min,event_x_max=trackSequence:getRange(e:getType())
+        end
+        if event_x_min and math.intersect(x, start_x, event_x_min, event_x_max) then
             local isbeat = e:getBeatValue()
             local isbeat2 = e:getBeat2Value()
             if math.intersect(min_y_beat, max_y_beat, isbeat, isbeat2) and track.track == e:getTrack() then
@@ -688,7 +685,7 @@ function ctrl:mousereleased(x, y)
     local edit_start = play.layout.edit.x
     local edit_end = play.layout.edit.x + play.layout.edit.interval * 5
     local note_track_end = play.layout.edit.x + play.layout.edit.interval
-    local event_track_start = play.layout.edit.x + play.layout.edit.interval
+    local event_track_start = play.layout.edit.x + (ChartService:isEditingEffect() and 0 or play.layout.edit.interval)
 
     if tabs and not tabs:isSingle() then
         -- 多标签页：跨标签页框选，demo 区域不可交互
@@ -703,7 +700,7 @@ function ctrl:mousereleased(x, y)
 
     if not math.intersect(x, clipboard.mouse_start_pos.x, edit_start, edit_end) then
         -- 在 play 区域框选
-        selectInPlayArea(min_x, max_x, min_y_beat, max_y_beat)
+        if not ChartService:isEditingEffect() then selectInPlayArea(min_x, max_x, min_y_beat, max_y_beat) end
         return
     end
 
@@ -771,7 +768,7 @@ local function handleDelete()
     end
 
     -- 删除选中的 event（仅在非 play 模式或全部删除时）
-    if clipboard.tab.pos ~= 'play' or all then
+    if ChartService:isEditingEffect() or clipboard.tab.pos ~= 'play' or all then
         for _, event in ipairs(clipboard.tab.event) do
             ChartService:delete(event)
         end
@@ -794,7 +791,7 @@ local function handlePaste()
     end
 
     sidebar:to("nil")
-    local includeEvents = clipboard.tab.pos ~= 'play' or all
+    local includeEvents = ChartService:isEditingEffect() or clipboard.tab.pos ~= 'play' or all
     if includeEvents then
         local ignored = {}
         if clipboard.tab.type ~= 'copy' then

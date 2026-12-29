@@ -1,8 +1,8 @@
 local AudioService = require('src.services.audioService')
 --轨道渲染
 local ChartService = require("src.services.chartService")
-local CoordinateService = require("src.services.coordinateService")
 local NoteSkin = require("src.services.noteSkin")
+local EffectService = require('src.services.effectService')
 local ThemeService = require("src.services.themeService")
 local demoPlay = object:new("demoPlay")
 local layout = require 'config.layouts.play'.demo
@@ -61,12 +61,9 @@ function demoPlay:Setup(x, y, w, h)
     to3d_shader:send("judge", (settings.judge_line_y - layout.y) / h)
 end
 
-local previous_frame_beat = 0           -- 上一帧的节拍
-local previous_frame_starting_point = 1 -- 上一帧的遍历起点
-
+-- demo 逐个判断实际显示时间，不缓存数组下标。
+-- 插件增删、跨帧编辑与偏移重排期间，谱面列表未必保持时间顺序。
 function demoPlay:resetTraversal()
-    previous_frame_beat = 0
-    previous_frame_starting_point = 1
 end
 
 function demoPlay:draw()
@@ -76,7 +73,6 @@ function demoPlay:draw()
     local ey = self.ey
 
     local judgePos = settings.judge_line_y * sh
-    local effect = play:get_init_effect()
     local all_track_pos = play:get_all_track_pos()
 
     local all_track = fTrack:track_get_all_track()
@@ -90,9 +86,10 @@ function demoPlay:draw()
     love.graphics.translate(ex, ey)
 
 
-    love.graphics.setColor(0, 0, 0, 0.5 * effect.track_alpha / 100) --底板
 
     for i = 1, #all_track do                                      --轨道底板绘制
+        local effect = play:get_effect(all_track[i])
+        love.graphics.setColor(0, 0, 0, 0.5 * effect.track_alpha / 100)
         local x, w = all_track_pos[all_track[i]].track_x, all_track_pos[all_track[i]].track_w
         x = x * sw
         w = w * sw
@@ -102,6 +99,7 @@ function demoPlay:draw()
     end
 
     for i = 1, #all_track do --轨道侧线绘制
+        local effect = play:get_effect(all_track[i])
         local track_w0thenShow = ChartService:getTrackField(all_track[i], 'w0thenShow')
         local track_name = ChartService:getTrackField(all_track[i], 'name')
 
@@ -184,8 +182,6 @@ function demoPlay:draw()
     end
 
     local note_h = settings.note_height * sh                 --25 * denom.scale
-    love.graphics.setColor(1, 1, 1, effect.note_alpha / 100)
-    local end_beat = CoordinateService:yToBeat(0)
     local noteBeat = 0
     local noteBeat2 = 0
 
@@ -195,34 +191,32 @@ function demoPlay:draw()
     --展示侧note渲染
     local spacing = 20 * sw --note和track的间距
 
-    --减少重复遍历
-    local index_start = 1
-    if AudioService:getCurrentBeat() > previous_frame_beat then
-        index_start = math.max(1, previous_frame_starting_point)
-    end
-    previous_frame_beat = AudioService:getCurrentBeat()
-    previous_frame_starting_point = 0
-
-    --先按beat顺序收集可见note到各自层级(同一层级内保持beat顺序)
+    -- 按谱面列表顺序收集可见音符；每个音符的偏移仅影响自身的可见性。
     local note_layers = {}
-    for i = index_start, ChartService:getNoteCount() do
+    local motion = demo.open and EffectService:createMotion(all_track) or nil
+    local nowBeat = AudioService:getCurrentBeat()
+    local function noteY(trackId, target)
+        return settings.judge_line_y - (motion and motion:distance(trackId,nowBeat,target) or target-nowBeat)*denom.scale*100
+    end
+    for i = 1, ChartService:getNoteCount() do
         isnote = ChartService:getNote(i)
         noteBeat = isnote:getBeatValue()
         local beat2 = isnote:getBeat2()
         noteBeat2 = beat2 and isnote:getBeat2Value() or noteBeat
-        if noteBeat > end_beat then break end     --超过可见范围
         local trackId = isnote:getTrack()
-        y = CoordinateService:toY(noteBeat)
+        y = noteY(trackId,noteBeat)
         y2 = y
         if isnote:isHold() then
-            y2 = CoordinateService:toY(noteBeat2)
+            y2 = noteY(trackId,noteBeat2)
         end
         y = y * sh
         y2 = y2 * sh
-        if (noteBeat > AudioService:getCurrentBeat() or (noteBeat2 > AudioService:getCurrentBeat())) and previous_frame_starting_point == 0 then
-            previous_frame_starting_point = i - 1
-        end
-        if math.intersect(0, judgePos, y, y2) and not (y > judgePos and isnote:isFakeNote()) then
+        -- 判定依据真实时间，不能用 scroll/jump 改变后的坐标提前隐藏音符。
+        -- 长条直到尾部判定才移除；反向下落也按整个 demo 高度判断可见性。
+        if isnote:isHold() and noteBeat <= nowBeat and noteBeat2 >= nowBeat then y=judgePos end
+        local top=math.min(y,y2)-note_h
+        local bottom=math.max(y,y2)+ (isnote:isHold() and note_h or 0)
+        if noteBeat2 >= nowBeat and math.intersect(0, layout.h*sh, top, bottom) then
             local zindex = track_zindex[trackId] or 0
             if not note_layers[zindex] then
                 note_layers[zindex] = {}
@@ -241,6 +235,8 @@ function demoPlay:draw()
                 y = layer[j].y
                 y2 = layer[j].y2
                 local trackId = isnote:getTrack()
+                local effect = play:get_effect(trackId)
+                love.graphics.setColor(1, 1, 1, effect.note_alpha / 100)
                 x, w = all_track_pos[trackId].track_x, all_track_pos[trackId].track_w
                 x = x * sw
                 w = w * sw
@@ -252,7 +248,7 @@ function demoPlay:draw()
                     w = spacing * w / math.abs(w)
                 end
                 x = x - w / 2
-                if y ~= y2 and y > judgePos then y = judgePos end     --hold头保持在线上
+                if isnote:isHold() and isnote:getBeatValue() <= nowBeat and isnote:getBeat2Value() > nowBeat then y = judgePos end     --hold头保持在线上
 
                 if not isnote:isHold() then
                     NoteSkin.draw(isnote:getType(), self.ui[isnote:getType()], x, y - note_h,
@@ -272,11 +268,9 @@ function demoPlay:draw()
         end
     end
 
-    --遮挡板
+    -- 判定线下方也允许绘制尚未判定的音符，不再添加遮挡板。
     local start_x = fTrack:to_play_track(-x_offset, 0) * sw
     local end_x = fTrack:to_play_track(-x_offset + event_scale, 0) * sw
-    love.graphics.setColor(play.colors.black)
-    love.graphics.rectangle("fill", start_x, judgePos, end_x - start_x, WINDOW.h - judgePos)
 
     --进度条
     local progress_bar = fTrack:to_play_track(-x_offset + event_scale * 0.2, 0) * sw

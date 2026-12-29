@@ -16,7 +16,7 @@
     - Nui: Nuklear UI 实例
 ]]
 
-DAKUMI           = { _VERSION = "0.5.0c" }      -- 版本信息
+DAKUMI           = { _VERSION = "0.6.0" }      -- 版本信息
 beat             = beat                         -- 节拍计算模块（在 isRequire.lua 中初始化）
 -- chart/extra_chart 已由 ChartService 私有持有，不再定义全局变量
 bg               = nil                          -- 当前背景图片
@@ -96,6 +96,7 @@ PluginManager:init({
     eventBus = eventBus,       -- 谱面变更等全局事件
     coord = CoordinateService, -- 坐标转换服务
     audio = AudioService,      -- 音频服务
+    importer = require('src.services.importService'), -- 插件审核与统一导入
     beat = beat,               -- 节拍计算模块
     settings = settings,       -- 用户设置（场景模块已完成加载）
     i18n = i18n,               -- 国际化
